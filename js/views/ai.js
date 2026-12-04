@@ -21,7 +21,8 @@
   .bub a:not(.btn){color:var(--brand-text);font-weight:650;text-decoration:underline}
   .ai-t{width:100%;border-collapse:collapse;margin:8px 0 2px;font-size:13px}.ai-t td,.ai-t th{padding:6px 4px;border-top:1px solid var(--line);text-align:left}.ai-t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-top:0}.ai-t .r{text-align:right;font-variant-numeric:tabular-nums}
   .bub ul{margin:6px 0 2px;padding-left:18px}.bub li{margin:3px 0}
-  .ai-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .ai-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.ai-links .btn:disabled{opacity:.55}
+  .ai-sep{border:0;border-top:1px dashed var(--line);margin:12px 0}
   .ai-tools{display:flex;gap:2px;margin-top:8px;margin-left:-6px}.ai-tools button{border:0;background:none;color:var(--muted);width:30px;height:28px;border-radius:8px;display:grid;place-items:center;cursor:pointer}.ai-tools button:hover{background:var(--track);color:var(--ink)}.ai-tools .ic{width:15px;height:15px}
   .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 12px}.chips .chip{font-size:13px;padding:7px 12px}
   .chat-in{display:flex;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line-2);background:var(--surface)}
@@ -40,18 +41,34 @@
 
   /* ---------- sayı / tarih çözümleme ---------- */
   const M = (n) => U.money(n);
-  const num = (s) => { s = String(s).trim(); if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(',', '.'); return parseFloat(s); };
+  const num = (s) => {
+    s = String(s).trim();
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');                       // 45.000 · 1.250,50
+    else if (/^\d{1,3}(\.\d{3})+\.\d{1,2}$/.test(s)) { const i = s.lastIndexOf('.'); s = s.slice(0, i).replace(/\./g, '') + '.' + s.slice(i + 1); }   // 1.250.50 (virgül noktaya çevrildikten sonra)
+    else s = s.replace(',', '.');
+    return parseFloat(s);
+  };
   const nums = (n) => (n.match(/\d+(?:[.,]\d+)*/g) || []).map(num).filter((x) => isFinite(x));
   const money = (n) => { const m = n.match(/(\d+(?:[.,]\d+)*)\s*(bin|milyon|mn|k)?\s*(?:tl|lira|₺)?/); if (!m) return null; let v = num(m[1]); if (m[2] === 'bin' || m[2] === 'k') v *= 1e3; if (m[2] === 'milyon' || m[2] === 'mn') v *= 1e6; return v; };
   const WD = ['pazar', 'pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi'];
   function parseDate(n) {
     const t = U.today(); let m;
-    if (/\bbugun\b/.test(n)) return t; if (/\byarin\b/.test(n)) return U.addDays(t, 1); if (/obur gun|ertesi gun/.test(n)) return U.addDays(t, 2);
+    if (/obur gun|ertesi gun/.test(n)) return U.addDays(t, 2); if (/\bbugun/.test(n)) return t; if (/\byarin/.test(n)) return U.addDays(t, 1);
     if ((m = n.match(/(\d+) gun sonra/))) return U.addDays(t, +m[1]); if ((m = n.match(/(\d+) hafta sonra/))) return U.addDays(t, 7 * +m[1]);
     if (/haftaya/.test(n)) return U.addDays(t, 7);
     if ((m = n.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    for (let i = 0; i < 7; i++) if (new RegExp('\\b' + WD[i] + '\\b').test(n)) { const d = (i - U.dow(t) + 7) % 7 || 7; return U.addDays(t, d); }
+    for (let i = 0; i < 7; i++) if (new RegExp('\\b' + WD[i] + '(ye|ya|a|e|den|dan|de|da|ki|i|u)?\\b').test(n)) { const d = (i - U.dow(t) + 7) % 7 || 7; return U.addDays(t, d); }
     return null;
+  }
+  /* Kayıt tarihi (geçmişe dönük): bugün / dün / evvelsi gün / 3 gün önce / pazartesi (geçen) / 12.11.2026 */
+  function parseDay(n) {
+    const t = U.today(); let m;
+    if (/\bdun(ku|den)?\b/.test(n)) return U.addDays(t, -1);
+    if (/evvelsi gun|onceki gun|iki gun once/.test(n)) return U.addDays(t, -2);
+    if ((m = n.match(/\b(\d{1,2}) gun once/))) return U.addDays(t, -(+m[1]));
+    if ((m = n.match(/\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b/)) && +m[1] <= 31 && +m[2] <= 12) { const d = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; if (d <= t) return d; }
+    for (let i = 0; i < 7; i++) if (new RegExp('\\b' + WD[i] + '(ki|den|dan|i|u)?\\b').test(n)) return U.addDays(t, -((U.dow(t) - i + 7) % 7));
+    return t;
   }
   function parseRange(n) {
     const t = U.today(), mk = U.monthKey(t); let m;
@@ -74,10 +91,16 @@
   const STOP = ['konutlari', 'projesi', 'sosyal', 'tesis', 'insaat', 'ticaret', 'limited', 'sirketi', 'anonim', 'sanayi', 'taahhut', 'yapi', 'proje', 'malzeme', 'malzemeleri', 'ltd', 'sti', 'blok', 'kaba', 'ince', 'taseron', 'market', 'nakliyat'];
   const wordsOf = (s, min = 4) => N(s).split(/[ ()\/,.\-–]+/).filter((w) => w.length >= min && !STOP.includes(w));
   const hit = (n, w) => new RegExp('(^| )' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[a-z]{0,6}( |$)').test(n);
-  const findProj = (n) => SS.D.projects.find((p) => wordsOf(p.shortName + ' ' + p.location).some((w) => hit(n, w)));
+  const PSTOP = ['depo', 'deposu', 'evleri', 'evler', 'konut', 'sitesi', 'site', 'plaza', 'park', 'kule', 'kuleleri', 'merkez', 'merkezi', 'ofis', 'villa', 'villalari', 'apartmani', 'apartman', 'residence', 'rezidans', 'okul', 'okulu', 'fabrika', 'fabrikasi', 'otel', 'hastane', 'cami', 'tesisleri', 'toplu', 'ambar', 'atolye', 'bina', 'binasi', 'yeni', 'eski', 'buyuk', 'kucuk'];
+  /* genel kelimeler (depo, evleri, sitesi…) şantiye seçtirmez: "kum nasıl depolanır" → "Hendek Depo" sanılıyordu */
+  const findProj = (n) => SS.D.projects.find((p) => wordsOf(p.shortName + ' ' + p.location).some((w) => !PSTOP.includes(w) && hit(n, w)));
   const FSTOP = ['cimento', 'demir', 'celik', 'beton', 'kereste', 'kalip', 'seramik', 'tesisat', 'elektrik', 'boya', 'alci', 'akaryakit', 'petrol', 'micir', 'lojistik', 'asansor', 'dograma', 'hazir', 'dunyasi', 'bayii', 'sakarya', 'serdivan', 'hendek', 'akyazi', 'karasu', 'adapazari', 'kum', 'sivasi', 'sosyal'];
   const findFirm = (n) => { let best = null, bs = 0; SS.D.firms.forEach((f) => { const s = wordsOf(f.name).filter((w) => !FSTOP.includes(w) && hit(n, w)).length; if (s > bs) { bs = s; best = f; } }); return best; };
-  const findWorker = (n) => C.workers().find((w) => wordsOf(w.name, 3).slice(0, 2).some((x) => hit(n, x) && !['usta', 'kalfa', 'duz', 'isci', 'ekip', 'ekibi'].includes(x)));
+  const WGEN = ['usta', 'kalfa', 'duz', 'isci', 'ekip', 'ekibi', 'operator', 'sofor', 'formen'];
+  const WDOM = ['kalip', 'demir', 'beton', 'iskele', 'boya', 'siva', 'elektrik', 'tesisat', 'seramik', 'cati', 'insaat', 'hafriyat', 'alci', 'fayans', 'kaynak', 'montaj', 'temizlik', 'guvenlik', 'bekci', 'vinc', 'parke', 'izolasyon', 'yalitim', 'mantolama', 'dograma', 'kazi', 'tugla', 'duvar', 'kaba', 'ince', 'cephe', 'sihhi', 'mekanik'];
+  /* Tam ad geçiyorsa her zaman; yoksa yalnızca ayırt edici (meslek/genel olmayan) ad kelimesiyle eşleşir */
+  const findWorkers = (n) => C.workers().filter((w) => { const full = N(w.name); if (full.length >= 4 && (' ' + n + ' ').includes(' ' + full)) return true; return wordsOf(w.name, 3).slice(0, 2).some((x) => !WGEN.includes(x) && !WDOM.includes(x) && hit(n, x)); });
+  const findWorker = (n) => findWorkers(n)[0];
   const findMats = (n) => C.scope('materials').filter((m) => N(m.name).split(/[ ()\/,.-]+/).filter((w) => w.length >= 4 && !['insaat', 'nervurlu', 'blok', 'yikanmis', 'karisik', 'zemin', 'cephe'].includes(w)).some((w) => n.includes(w.slice(0, Math.max(4, w.length - 2)))));
   const tbl = (head, rows) => `<table class="ai-t"><thead><tr>${head.map((h, i) => `<th class="${i ? 'r' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? 'r' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const L = (label, route) => ({ label, route });
@@ -92,7 +115,7 @@
     greet() { const h = new Date().getHours(); return { html: `${h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi çalışmalar' : 'İyi akşamlar'} <b>${esc(SS.cfg.user)}</b>! Size nasıl yardımcı olabilirim? Günlük özet, borç-alacak, stok, puantaj, beton numuneleri, hesaplamalar ve saha bilgileri hakkında sorabilirsiniz.`, chips: ['Bugün ne yapmalıyım?', 'Genel durum özeti ver', 'Kritik stoklar hangileri?'] }; },
     thanks() { return { html: 'Rica ederim! Başka bir konuda yardımcı olabilirsem söyleyin. 👷' }; },
     who() { return { html: `Ben <b>Şantiye AI</b>; <b>${esc(SS.cfg.user)}</b> için çalışan saha asistanıyım. Uygulamadaki gerçek verilerinizi (harcama, stok, puantaj, hakediş, satış, beton, sipariş, görev…) analiz eder, metraj hesabı yapar ve şantiye bilgisi veririm. Bir yapay zekâ servisine bağlı değilim; her şey bu cihazda çalışır ve verileriniz dışarı çıkmaz.` }; },
-    help() { return { html: `<b>Şunları yapabilirim:</b>${ul(['<b>Günlük brifing:</b> “Bugün ne yapmalıyım?”', '<b>Finans:</b> borç, alacak, nakit tahmini, bütçe aşımı, firma bakiyesi', '<b>Stok & satın alma:</b> kritik stok, tükenme tahmini, sipariş önerisi', '<b>Personel:</b> sahadaki kişi, işçilik maliyeti, kişi bazlı maaş', '<b>Saha:</b> ilerleme, İSG, makine bakımı, beton numuneleri, görevler', '<b>Hesap:</b> beton m³, demir kg, tuğla adedi, boya litresi, hafriyat sefer, KDV…', '<b>Bilgi:</b> beton, donatı, İSG, hakediş, iş kazası gibi konular', '<b>Komut:</b> “yarın için görev ekle: …”, “harcama ekle”, “puantaj al”'])}Aşağıdaki “Neler sorabilirim?” düğmesinden örnekleri görebilirsiniz.`, chips: ['Bugün ne yapmalıyım?', '12x8 m 20 cm döşeme kaç m³ beton?', 'Beton kürü nasıl yapılır?'] }; },
+    help() { return { html: `<b>Şunları yapabilirim:</b>${ul(['<b>Günlük brifing:</b> “Bugün ne yapmalıyım?”', '<b>Finans:</b> borç, alacak, nakit tahmini, bütçe aşımı, firma bakiyesi', '<b>Stok & satın alma:</b> kritik stok, tükenme tahmini, sipariş önerisi', '<b>Personel:</b> sahadaki kişi, işçilik maliyeti, kişi bazlı maaş', '<b>Saha:</b> ilerleme, İSG, makine bakımı, beton numuneleri, görevler', '<b>Hesap:</b> beton m³, demir kg, tuğla adedi, boya litresi, hafriyat sefer, KDV…', '<b>Bilgi:</b> beton, donatı, İSG, hakediş, iş kazası gibi konular', '<b>Yazarak kayıt:</b> “50 torba çimento geldi”, “Akın Beton’a 45 bin TL ödedim”, “Ahmet bugün gelmedi” — önce gösteririm, onaylarsanız işlerim', '<b>Analiz:</b> haftalık rapor (WhatsApp’a hazır), şantiye karşılaştırma, mükerrer kayıt kontrolü, malzeme fiyat değişimi, hakediş durumu', '<b>Komut:</b> “yarın için görev ekle: …”, “harcama ekle”, “puantaj al”'])}Yazım hatalarını tolere ederim; “peki geçen ay?” gibi devam soruları da sorabilirsiniz. Aşağıdaki “Neler sorabilirim?” düğmesinden örnekleri görebilirsiniz.`, chips: ['Bugün ne yapmalıyım?', '12x8 m 20 cm döşeme kaç m³ beton?', 'Beton kürü nasıl yapılır?'] }; },
 
     briefing() {
       const al = C.alerts(), todos = openTodos().filter((t) => t.due && t.due <= U.today()), out = [];
@@ -132,6 +155,7 @@
     },
     stock(n) {
       const ms = findMats(n);
+      if (!C.scope('materials').length && SS.D.materials.length) return { html: `<b>${esc(ui.projectName(C.active()))}</b> şantiyesinde tanımlı malzeme yok.`, actions: [act('Malzeme ekle', 'mat.new', {}, 'box')], links: [L('Stok', 'stock')] };
       if (!C.scope('materials').length) return { html: 'Henüz tanımlı malzemeniz yok. Malzeme ekleyip irsaliyeli giriş/çıkış yaptıkça stoklarınızı burada takip ederim.', actions: [act('Malzeme ekle', 'mat.new', {}, 'box')] };
       if (ms.length && !/kritik/.test(n)) return { html: `Stok durumu:${tbl(['Malzeme', 'Mevcut', 'Kalan süre'], ms.map((m) => { const s = C.stock(m), d = C.daysLeft(m); return [esc(m.name), `<b>${U.num(s, 1)}</b> ${m.unit}`, isFinite(d) ? (d < 1 ? '1 günden az' : `~${Math.ceil(d)} gün`) : '—']; }))}${ul(ms.map((m) => { const s = C.stock(m), d = C.daysLeft(m); return m.critical > 0 && s <= m.critical ? `<b>${esc(m.name)}</b> kritik seviyenin (${U.num(m.critical)} ${m.unit}) altında — sipariş verin.` : isFinite(d) && d <= 7 ? `${esc(m.name)} günlük ${U.num(C.usage(m), 1)} ${m.unit} tüketimle ~${Math.ceil(d)} günde biter.` : ''; }).filter(Boolean))}`, links: [L('Stok & malzeme', 'stock')], actions: [act('Malzeme girişi', 'stock.in', { mid: ms[0].id }, 'box'), act('Malzeme çıkışı', 'stock.out', { mid: ms[0].id }, 'arrowUp')] };
       const cr = C.criticalMats(), soon = C.scope('materials').filter((m) => !cr.includes(m) && C.daysLeft(m) <= 7);
@@ -146,7 +170,7 @@
       if (!SS.D.expenses.length && !SS.D.hakedis.length) return { html: 'Henüz kayıtlı harcama veya hakediş bulunmuyor; borç hesabı için önce harcamalarınızı girin.', actions: [act('Harcama ekle', 'exp.new', {}, 'receipt')] };
       const ex = C.expenses().filter((e) => e.status !== 'Ödendi'), od = ex.filter((e) => C.expStatus(e) === 'Gecikmiş'), by = {}; ex.forEach((e) => (by[e.firmId] = (by[e.firmId] || 0) + e.amount));
       const soon = ex.filter((e) => C.expStatus(e) === 'Vadeli' && e.dueDate <= U.addDays(U.today(), 14)), hak = SS.D.hakedis.filter((h) => h.status === 'Onaylandı' && (SS.D.contracts.find((c) => c.id === h.contractId) || {}).dir !== 'gelir' && (C.active() === 'all' || h.projectId === C.active()));
-      const hb = {}; hak.forEach((h) => { const c = SS.D.contracts.find((x) => x.id === h.contractId); hb[c.firmId] = (hb[c.firmId] || 0) + h.total - (h.paidAmount || 0); }); Object.entries(hb).forEach(([k, v]) => (by[k] = (by[k] || 0) + v));
+      const hb = {}; hak.forEach((h) => { const c = SS.D.contracts.find((x) => x.id === h.contractId); if (!c) return; hb[c.firmId] = (hb[c.firmId] || 0) + h.total - (h.paidAmount || 0); }); Object.entries(hb).forEach(([k, v]) => (by[k] = (by[k] || 0) + v));
       const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 6), tot = U.sum(ex, (e) => e.amount) + U.sum(Object.values(hb));
       return { html: `Toplam ödenecek borç: <span class="big-n">${M(tot)}</span>${od.length ? `<b class="neg">${od.length} ödeme gecikmiş (${M(U.sum(od, (e) => e.amount))})</b>. ` : ''}${soon.length ? `14 gün içinde vadesi gelen: ${soon.length} ödeme, ${M(U.sum(soon, (e) => e.amount))}.` : ''}
         ${top.length ? tbl(['Firma', 'Borç'], top.map(([f, v]) => [esc(ui.firmName(f)), M(v)])) : ''}<span class="sub">Vadeli harcamalar + onaylı taşeron hakediş bakiyeleri dahildir.</span>`, links: [L('Harcama & ödeme', 'expenses'), L('Hakediş', 'hakedis')], chips: ['Önümüzdeki 30 günde nakit durumu nasıl?'] };
@@ -185,14 +209,20 @@
       return { html: `<b>Önümüzdeki 30 gün</b> nakit projeksiyonu:${tbl(['Kalem', 'Tutar'], [['Beklenen tahsilat (taksit)', `<span class="pos">${M(inn)}</span>`], ['Ödenecek (vadesi gelenler)', M(out)], ['Net', `<b class="${net >= 0 ? 'pos' : 'neg'}">${M(net)}</b>`]])}${odE.length ? `<span class="wrn">Bunun ${M(U.sum(odE, (e) => e.amount))} tutarı şimdiden gecikmiş.</span> ` : ''}${odI.length ? `Geciken tahsilat: ${M(U.sum(odI, (p) => p.amount))}.` : ''}<br><span class="sub">Vadesi bu aralıkta olan, ödenmemiş harcama ve taksitlerle hesaplanır; yeni harcamalar ve hakediş ödemeleri dahil değildir.</span>`, links: [L('Harcamalar', 'expenses'), L('Tahsilat', 'sales')] };
     },
     expense(n, r) {
-      r = r || { from: U.monthStart(U.monthKey(U.today())), to: U.today(), label: 'bu ay' }; const cat = findCat(n);
+      r = r || { from: U.monthStart(U.monthKey(U.today())), to: U.today(), label: 'bu ay' }; const cat = findCat(n), byFirm = /firma|tedarikci|taseron|kime/.test(n), paidOnly = byFirm && /odeme|odedik|verdik/.test(n);
+      if (paidOnly) {
+        const pr = C.expenses().filter((e) => e.status === 'Ödendi' && C.inRange(C.cashDate(e), r.from, r.to) && (!cat || e.category === cat)), bf = {}; pr.forEach((e) => (bf[e.firmId || ''] = (bf[e.firmId || ''] || 0) + e.amount));
+        const top = Object.entries(bf).sort((a, b) => b[1] - a[1]);
+        if (!top.length) return { html: `<b>${r.label}</b> içinde ödenmiş harcama kaydı yok.`, links: [L('Harcamalar', 'expenses')] };
+        return { html: `<b>${r.label}</b> yapılan ödemeler:<span class="big-n">${M(U.sum(pr, (e) => e.amount))}</span>En çok ödeme yapılan: <b>${esc(top[0][0] ? ui.firmName(top[0][0]) : 'firma belirtilmemiş kayıtlar')}</b> (${M(top[0][1])}).${tbl(['Firma', 'Ödenen'], top.slice(0, 6).map(([k, v]) => [esc(k ? ui.firmName(k) : 'Firma belirtilmemiş'), M(v)]))}`, links: [L('Firmalar & cari', 'expenses')], chips: ['Kime ne kadar borcumuz var?'] };
+      }
       const rows = C.expenses({ from: r.from, to: r.to, cat }), tot = U.sum(rows, (e) => e.amount), len = U.diff(r.from, r.to) + 1, prev = U.sum(C.expenses({ from: U.addDays(r.from, -len), to: U.addDays(r.from, -1), cat }), (e) => e.amount);
       if (!SS.D.expenses.length) return { html: 'Henüz harcama kaydı yok. İlk harcamanızı girdiğinizde kategori, firma ve dönem bazında analiz edebilirim.', actions: [act('Harcama ekle', 'exp.new', {}, 'receipt')] };
-      const byC = {}; rows.forEach((e) => (byC[e.category] = (byC[e.category] || 0) + e.amount)); const byF = {}; rows.forEach((e) => (byF[e.firmId] = (byF[e.firmId] || 0) + e.amount));
+      const byC = {}; rows.forEach((e) => (byC[e.category] = (byC[e.category] || 0) + e.amount)); const byF = {}; rows.forEach((e) => (byF[e.firmId || ''] = (byF[e.firmId || ''] || 0) + e.amount));
       let extra = ''; if (cat && C.projects().length === 1) { const p = C.projects()[0], al = C.monthlyAllowance(p, cat); if (al && r.label === 'bu ay') extra = `<br>Aylık bütçe payı ${M(al)} — ${tot > al ? `<b class="neg">%${U.num((tot / al - 1) * 100)} aşıldı</b>` : `%${U.num((tot / al) * 100)} kullanıldı`}.`; }
       const big = rows.slice().sort((a, b) => b.amount - a.amount)[0];
       return { html: `<b>${r.label}</b>${cat ? ' · ' + cat : ''} toplam gider:<span class="big-n">${M(tot)}</span>${rows.length} kayıt${prev ? ` · önceki dönem ${M(prev)} (${delta(tot, prev)})` : ''}.${extra}${big ? `<br><span class="sub">En büyük kalem: ${esc(big.desc)} — ${M(big.amount)}.</span>` : ''}
-        ${!cat && Object.keys(byC).length ? tbl(['Kategori', 'Tutar'], Object.entries(byC).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k, M(v)])) : Object.keys(byF).length ? tbl(['Firma', 'Tutar'], Object.entries(byF).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [esc(ui.firmName(k)), M(v)])) : ''}`, links: [L('Harcamalar', 'expenses'), L('Harcama dökümü (PDF/Excel)', 'reports')], chips: ['Geçen ay ne kadar harcadık?', 'Bu ay en çok hangi firmaya ödeme yaptık?'] };
+        ${!cat && !byFirm && Object.keys(byC).length ? tbl(['Kategori', 'Tutar'], Object.entries(byC).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k, M(v)])) : Object.keys(byF).length ? tbl(['Firma', 'Tutar'], Object.entries(byF).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [esc(k ? ui.firmName(k) : 'Firma belirtilmemiş'), M(v)])) : ''}`, links: [L('Harcamalar', 'expenses'), L('Harcama dökümü (PDF/Excel)', 'reports')], chips: ['Geçen ay ne kadar harcadık?', 'Bu ay en çok hangi firmaya ödeme yaptık?'] };
     },
     contracts() {
       const l = C.scope('contracts').filter((c) => c.status === 'Aktif' && c.end).map((c) => ({ c, d: C.contractDays(c) })).sort((a, b) => a.d - b.d).slice(0, 6);
@@ -216,8 +246,13 @@
       const l = C.scope('diary').sort((a, b) => b.date.localeCompare(a.date)), d = /dun/.test(n) ? l.find((x) => x.date === U.addDays(U.today(), -1)) : l[0];
       return { html: d ? `<b>${U.fmtDate(d.date)}</b> defteri — ${d.weather}, ${d.workers} kişi çalışmış:<br>${esc(d.work)}${d.stopped ? `<br><span class="wrn">İş durması: ${d.stopHours} saat — ${esc(d.stopReason)}</span>` : ''}` : 'Defter kaydı bulunamadı.', links: [L('Şantiye defteri', 'diary')], actions: d && d.date === U.today() ? [] : [act('Defter yaz', 'diary.new', {}, 'book')] };
     },
-    concrete() {
-      const rows = C.scope('concrete'); if (!rows.length) return { html: 'Henüz beton döküm kaydı yok. Döküm girdikçe 7 ve 28 günlük numune kırım tarihlerini otomatik takip eder, yaklaşınca uyarırım.', actions: [act('Beton dökümü ekle', 'concrete.new', {}, 'layers')], links: [L('Beton & numune', 'concrete')] };
+    concrete(n, r) {
+      const rows = C.scope('concrete');
+      if (r && rows.length) {
+        const l = rows.filter((c) => C.inRange(c.date, r.from, r.to)), byC = {}; l.forEach((c) => (byC[c.cls] = (byC[c.cls] || 0) + (+c.qty || 0)));
+        if (!l.length) return { html: `<b>${r.label}</b> içinde beton dökümü kaydı yok.`, links: [L('Beton & numune', 'concrete')], actions: [act('Beton dökümü ekle', 'concrete.new', {}, 'layers')] };
+        return { html: `<b>${r.label}</b> dökülen beton:<span class="big-n">${U.num(U.sum(l, (c) => c.qty), 1)} m³</span>${l.length} döküm · ${Object.entries(byC).map(([k, v]) => `${esc(k)}: ${U.num(v, 1)} m³`).join(' · ')}${tbl(['Döküm', 'Tarih', 'm³'], l.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6).map((c) => [esc(c.element), U.fmtDate(c.date), U.num(c.qty, 1)]))}`, links: [L('Beton & numune', 'concrete')], chips: ['Bekleyen beton numuneleri'] };
+      } if (!rows.length) return { html: 'Henüz beton döküm kaydı yok. Döküm girdikçe 7 ve 28 günlük numune kırım tarihlerini otomatik takip eder, yaklaşınca uyarırım.', actions: [act('Beton dökümü ekle', 'concrete.new', {}, 'layers')], links: [L('Beton & numune', 'concrete')] };
       const pend = []; rows.forEach((c) => C.concreteTests(c).filter((t) => !t.done).forEach((t) => pend.push({ c, t })));
       pend.sort((a, b) => a.t.due.localeCompare(b.t.due));
       const bad = rows.filter((c) => C.concreteVerdict(c) === 'bad');
@@ -235,14 +270,15 @@
     },
     todoadd(raw) {
       const m = String(raw).match(/[:：]\s*(.+)$/), DROP = ['yarın', 'bugün', 'haftaya', 'bana', 'için', 'görev', 'görevi', 'hatırlatma', 'not', 'ekle', 'oluştur', 'yaz', 'al', 'hatırlat', 'günü', 'lütfen', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar'];
-      let t = m ? m[1].trim() : String(raw).split(/\s+/).filter((w) => !DROP.includes(w.toLocaleLowerCase('tr'))).join(' ').trim();
+      const DROPN = /^(yarin|bugun|haftaya|bana|icin|gorev|gorevi|hatirlatma|not|ekle|olustur|yaz|al|hatirlat|gunu|lutfen|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(a|e|ya|ye|da|de|dan|den|ki|i|u)?$/;
+      let t = m ? m[1].trim() : String(raw).split(/\s+/).filter((w) => !DROP.includes(w.toLocaleLowerCase('tr')) && !DROPN.test(N(w))).join(' ').trim();
       t = t.replace(/\s*hatırlat\s*$/i, '').trim();
       if (!t || t.length < 3) return { html: 'Hangi görevi ekleyeyim? Örn: <i>“yarın için görev ekle: B blok iskele kontrolü”</i>.' };
       const due = parseDate(N(raw)); t = t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
       return { html: `Şu görevi ekleyeyim mi?<br><b>${esc(t)}</b>${due ? `<br><span class="sub">Tarih: ${U.fmtDateLong(due)}</span>` : '<br><span class="sub">Tarih belirtilmedi.</span>'}`, actions: [{ label: 'Görevi ekle', action: 'ai.addTodo', data: { title: t, due: due || '' }, icon: 'check' }], links: [L('Görevler', 'todos')] };
     },
     cmd(n) {
-      const map = [[/harcama|gider|odeme/, 'Harcama ekle', 'exp.new', 'receipt'], [/stok giris|malzeme giris|irsaliye/, 'Malzeme girişi', 'stock.in', 'box'], [/stok cikis|malzeme cikis/, 'Malzeme çıkışı', 'stock.out', 'arrowUp'], [/puantaj/, 'Puantaj al', 'wf.today', 'users'], [/defter/, 'Defter yaz', 'diary.new', 'book'], [/isg|kontrol/, 'İSG kontrolü', 'safety.check', 'shield'], [/kusur|eksik/, 'Eksik / kusur ekle', 'punch.new', 'flag'], [/makine/, 'Makine kaydı', 'mach.log', 'truck'], [/siparis|talep/, 'Talep oluştur', 'order.new', 'receipt'], [/numune|beton/, 'Beton dökümü ekle', 'concrete.new', 'layers']];
+      const map = [[/harcama|gider|odeme/, 'Harcama ekle', 'exp.new', 'receipt'], [/stok giris|malzeme giris|irsaliye/, 'Malzeme girişi', 'stock.in', 'box'], [/stok cikis|malzeme cikis/, 'Malzeme çıkışı', 'stock.out', 'arrowUp'], [/puantaj/, 'Puantaj al', 'wf.today', 'users'], [/defter/, 'Defter yaz', 'diary.new', 'book'], [/isg|kontrol/, 'İSG kontrolü', 'safety.check', 'shield'], [/kusur|eksik/, 'Eksik / kusur ekle', 'punch.new', 'flag'], [/makine/, 'Makine kaydı', 'mach.log', 'truck'], [/siparis|talep/, 'Talep oluştur', 'order.new', 'receipt'], [/numune|beton/, 'Beton dökümü ekle', 'concrete.new', 'layers'], [/avans/, 'Avans ver', 'adv.new', 'wallet'], [/gorev/, 'Görev ekle', 'todo.new', 'plus']];
       const m = map.filter(([re]) => re.test(n)); const use = m.length ? m : map.slice(0, 4);
       return { html: m.length ? 'Tamamdır, formu açabilirim:' : 'Hangisini yapmak istersiniz?', actions: use.map(([, l, a, i]) => act(l, a, {}, i)) };
     },
@@ -294,6 +330,264 @@
     },
   };
 
+  /* ================= Anlama katmanı: yazım hatası, sayı kelimeleri, soru tespiti ================= */
+  const VOCAB_BASE = ('harcama harcamalar gider masraf odeme odedim odedik borc borcumuz borclar alacak alacaklar tahsilat taksit taksitler stok stoklar kritik malzeme malzemeler '
+    + 'cimento demir beton puantaj personel isci iscilik yevmiye maas bordro avans hakedis sozlesme siparis siparisler talep teslimat gorev gorevler hatirlatma ilerleme '
+    + 'butce nakit makine makineler bakim yakit defter hava yagmur ruzgar sicaklik bugun yarin hafta gecen ozet durum durumu rapor haftalik gunluk aylik santiye santiyeler '
+    + 'karsilastir numune kirim slump kalip iskele korkuluk guvenlik kaza kusur eksik firma firmalar tedarikci taseron musteri daire satis ekle kaydet olustur goster hesapla '
+    + 'metre torba adet kadar nedir nasil neden toplam kalan fiyat fiyati devamsiz devamsizlik izinli geldi gelmedi tugla briket gazbeton siva boya seramik hafriyat kazi '
+    + 'kamyon sefer tevkifat egim doseme kolon kiris radye temel perde donati cubuk jenerator ekskavator pompa baret yalitim mantolama elektrik tesisat brifing oneri '
+    + 'tahmin yapmaliyim mukerrer kayit kayitlar sahada calisan calisanlar kisi personeller yapilacak bekleyen geciken gecikmis vadesi tamamlandi bitti teslim irsaliye').split(' ');
+  /* ---------- yazım hatası motoru ----------
+     Ağırlıklı Damerau-Levenshtein: klavyede komşu tuş (Türkçe Q), düşen ünlü ("hrcama"), çift basılan harf ("borrç"),
+     yer değiştiren harf ("brocumuz") daha ucuz sayılır. Ünsüz iskeleti ("stk", "pntj", "hrcm"), SMS kısaltmaları ("slm", "tşk"),
+     birleşik / ayrık yazım ("har cama", "bugünne"), İngilizce klavye ("shantiye", "chimento") ve uzatmalar ("borççç") da çözülür. */
+  const VOW = new Set(['a', 'e', 'i', 'o', 'u']);
+  const KEYADJ = (() => {
+    const rows = ['qwertyuiopgu', 'asdfghjklsi', 'zxcvbnmoc'], m = {}, add = (a, b) => { if (!a || !b || a === b) return; (m[a] = m[a] || new Set()).add(b); (m[b] = m[b] || new Set()).add(a); };
+    rows.forEach((r, ri) => [...r].forEach((c, i) => { add(c, r[i + 1]); const dn = rows[ri + 1]; if (dn) { add(c, dn[i]); add(c, dn[i - 1]); } }));
+    return m;
+  })();
+  const subCost = (a, b) => (a === b ? 0 : KEYADJ[a] && KEYADJ[a].has(b) ? 0.6 : VOW.has(a) && VOW.has(b) ? 0.75 : 1);
+  /* a: yazılan, b: sözlük kelimesi */
+  function wdist(a, b, cap = 9) {
+    const m = a.length, k = b.length; let prev = [0], cur, prev2 = null;
+    for (let j = 1; j <= k; j++) prev[j] = prev[j - 1] + (VOW.has(b[j - 1]) ? 0.6 : 1);
+    for (let i = 1; i <= m; i++) {
+      cur = [prev[0] + (a[i - 1] === a[i - 2] ? 0.35 : VOW.has(a[i - 1]) ? 0.8 : 1)]; let rowMin = cur[0];
+      for (let j = 1; j <= k; j++) {
+        let v = Math.min(prev[j] + (a[i - 1] === a[i - 2] || a[i - 1] === b[j - 1] ? 0.35 : VOW.has(a[i - 1]) ? 0.8 : 1), cur[j - 1] + (b[j - 1] === b[j - 2] ? 0.35 : VOW.has(b[j - 1]) ? 0.6 : 1), prev[j - 1] + subCost(a[i - 1], b[j - 1]));
+        if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 0.55);
+        cur[j] = v; if (v < rowMin) rowMin = v;
+      }
+      if (rowMin > cap) return 99;   // erken çık: bu kelime zaten çok uzak
+      prev2 = prev; prev = cur;
+    }
+    return prev[k] + (a[0] !== b[0] ? 0.3 : 0);
+  }
+  const skel = (w) => w.replace(/[aeiou]/g, '');
+  const ABBR = { slm: 'selam', mrb: 'merhaba', mrhb: 'merhaba', mrhba: 'merhaba', tsk: 'tesekkur', tskler: 'tesekkurler', tsklr: 'tesekkurler', tmm: 'tamam', tm: 'tamam', nbr: 'naber', bgn: 'bugun', bgun: 'bugun', yrn: 'yarin', dn: 'dun', snr: 'sonra', grv: 'gorev', mlz: 'malzeme', mlzm: 'malzeme', prsnl: 'personel', hrc: 'harcama', ytk: 'yetkili', bi: 'bir', nsl: 'nasil', nasi: 'nasil', kdr: 'kadar', knk: '', abi: '', hocam: '', sef: '', lan: '' };
+  const SMALL = new Set(['ne', 'kac', 'mi', 'mu', 'var', 'yok', 've', 'ile', 'bu', 'su', 'o', 'da', 'de', 'icin', 'kadar', 'nasil', 'ver', 'ekle', 'gir', 'al', 'bir', 'en', 'cok', 'son', 'gun', 'ay', 'yil', 'kim', 'hangi', 'cm', 'mm', 'kg', 'ton', 'lt', 'tl', 'adet', 'torba', 'km', 'sa', 'dk', 'kat']);
+  const JSW = new Set(['test', 'return', 'length', 'split', 'true', 'false', 'null', 'const', 'function', 'filter', 'some', 'includes', 'match', 'sort', 'join', 'slice', 'push', 'find', 'reduce', 'replace', 'math', 'number', 'string', 'undefined', 'this', 'else']);
+  let vocabC = null, vocabSig = '';
+  /* sözlük: kelime → öncelik (3: niyet anahtar kelimeleri, 2: kayıtlardaki adlar, 1: bilgi bankası) */
+  const vocab = () => {
+    const D0 = SS.D, sig = [D0.firms.length, D0.workers.length, D0.materials.length, D0.projects.length].join('|'); if (vocabC && sig === vocabSig) return vocabC;
+    const m = new Map(), put = (w, p) => { if (w.length >= 3 && !/\d/.test(w) && !JSW.has(w) && (m.get(w) || 0) < p) m.set(w, p); };
+    VOCAB_BASE.forEach((w) => put(w, 3));
+    INTENTS.forEach((it) => (String(it.s).match(/[a-z]{4,}/g) || []).forEach((w) => put(w, 3)));   // niyet kurallarındaki kelimeler kendiliğinden sözlüğe girer
+    TOPICS.forEach((t) => t.q.forEach((q) => N(q).split(' ').forEach((w) => put(w, 3))));
+    [...D0.firms.map((f) => f.name), ...D0.workers.map((w) => w.name), ...D0.materials.map((x) => x.name), ...D0.projects.map((p) => `${p.shortName || ''} ${p.location || ''}`)]
+      .forEach((x) => N(x).split(/[ ()/,.-]+/).forEach((w) => put(w, 2)));
+    T.kb.forEach((e) => N(e.t + ' ' + e.kw).split(/[ /()?.,-]+/).forEach((w) => put(w, 1)));
+    vocabC = m; vocabSig = sig; return vocabC;
+  };
+  const SUF = /^(?:lar|ler|lari|leri|in|un|nin|nun|im|um|imiz|umuz|miz|muz|iniz|unuz|i|u|a|e|ya|ye|yi|yu|da|de|ta|te|dan|den|tan|ten|ndan|nden|na|ne|nda|nde|si|su|sini|sunu|ki|li|lu|lik|luk|siz|suz|ci|cu|dir|tir|dur|tur|mi|mu|dik|duk|tik|tuk|di|du|ti|tu|yor|iyor|uyor|acak|ecek|mis|mus|ip|up|ce|ca){1,3}$/;
+  const known = (t, V) => V.has(t) || SMALL.has(t) || [...V.keys()].some((w) => w.length >= 4 && t.length > w.length && t.startsWith(w) && SUF.test(t.slice(w.length)));   // ekli doğru kelime ("borcumuz", "stoklar")
+  /* tek kelime için en iyi aday: { w, cost } */
+  function bestFor(t, V) {
+    if (ABBR[t] != null) return { w: ABBR[t], cost: 0.3 };
+    let best = null; const consider = (w, cost, p) => { const sc = cost - 0.12 * p; if (!best || sc < best.sc) best = { w, cost, sc }; };
+    const hasV = /[aeiou]/.test(t);
+    V.forEach((p, w) => {
+      if (!hasV && t.length >= 2) { const s = skel(w); if (s === t || (t.length >= 3 && s.startsWith(t) && s.length - t.length <= 2)) consider(w, 0.8 + 0.15 * (s.length - t.length), p); return; }
+      if (w.length < 4 || Math.abs(w.length - t.length) > 3) { if (w.length >= 5 && t.length > w.length + 1) { const d = wdist(t.slice(0, w.length), w, 1.2); if (d <= 1.1) consider(w + t.slice(w.length), d + 0.2, p); } return; }
+      const lim = w.length <= 4 ? 1 : w.length <= 6 ? 1.6 : w.length <= 9 ? 2.3 : 3, d = wdist(t, w, lim + 0.5); if (d <= lim) consider(w, d, p);
+      if (w.length >= 5 && t.length > w.length + 1) { const d2 = wdist(t.slice(0, w.length), w, 1.2); if (d2 <= 1.1) consider(w + t.slice(w.length), d2 + 0.2, p); }   // ekli + hatalı ("harcmalar")
+    });
+    return best;
+  }
+  function fixTypos(n) {
+    const V = vocab(), changes = [], entW = new Set(); let entityHit = false;
+    [...SS.D.firms, ...SS.D.workers, ...SS.D.materials].forEach((x) => N(x.name).split(/[ ()/,.-]+/).forEach((w) => w.length >= 3 && entW.add(w)));
+    let toks = n.split(' ').filter(Boolean).map((t) => {
+      let u = t.replace(/(.)\1{2,}/g, '$1');                                            // "borççç" → "borç"
+      if (!known(u, V)) { const ph = u.replace(/sh/g, 's').replace(/ch/g, 'c').replace(/w/g, 'v').replace(/q/g, 'k').replace(/x/g, 'ks'); if (known(ph, V)) u = ph; }   // İngilizce klavye
+      if (u !== t) changes.push([t, u]); return u;
+    });
+    /* ayrık yazılmış kelimeyi birleştir: "har cama" → "harcama" */
+    for (let i = 0; i < toks.length - 1; i++) {
+      const a = toks[i], b = toks[i + 1], j = a + b; if (/\d/.test(j) || known(a, V) || known(b, V) || ABBR[a] != null || ABBR[b] != null) continue;
+      if (V.has(j) || (j.length >= 6 && (bestFor(j, V) || {}).cost <= 0.6)) { const w = V.has(j) ? j : bestFor(j, V).w; changes.push([a + ' ' + b, w]); toks.splice(i, 2, w); }
+    }
+    /* bitişik yazılmış iki kelimeyi ayır: "bugünne" → "bugün ne", "stokdurumu" → "stok durumu" */
+    toks = toks.flatMap((t) => {
+      if (t.length < 5 || /\d/.test(t) || known(t, V)) return [t];
+      for (let i = 2; i <= t.length - 2; i++) { const l = t.slice(0, i), r = t.slice(i); if ((V.has(l) || SMALL.has(l)) && (V.has(r) || SMALL.has(r) || known(r, V))) { changes.push([t, l + ' ' + r]); return [l, r]; } }
+      return [t];
+    });
+    /* kalan bilinmeyen kelimeler: en yakın aday */
+    toks = toks.map((t) => {
+      if (/\d/.test(t) || (t.length < 3 && ABBR[t] == null) || known(t, V)) return t;   // "cm", "mm" gibi birimler düzeltilmez
+      if (t.length < 4 && ABBR[t] == null && /[aeiou]/.test(t)) return t;               // kısa ve ünlülü: büyük ihtimalle doğru ("ben", "dur")
+      const b = bestFor(t, V); if (!b) return t; if (b.w === '') return '';   // "knk", "abi" gibi hitaplar atlanır
+      changes.push([t, b.w]); if (entW.has(b.w)) entityHit = true; return b.w;
+    });
+    return { n: toks.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), changes: changes.filter(([a, b]) => b && a !== b), entityHit };
+  }
+  /* "elli torba", "on iki ton", "kırk beş bin tl" → rakam (yalnızca ardından birim geliyorsa; "ön cephe" gibi kelimeler bozulmaz) */
+  const NW = { sifir: 0, bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, yirmi: 20, otuz: 30, kirk: 40, elli: 50, altmis: 60, yetmis: 70, seksen: 80, doksan: 90 };
+  const NWRE = new RegExp('(?<!\\d )\\b((?:(?:' + Object.keys(NW).join('|') + '|yuz|bin|milyon) )+)(?=(?:torba|ton|kg|adet|m3|m2|metre|tl|lira|kisi|gun|sefer|kamyon|palet|lt|litre|kova|paket|bidon)\\b)', 'g');
+  const wordNums = (n) => n.replace(NWRE, (all, seq) => { let tot = 0, cur = 0; seq.trim().split(' ').forEach((w) => { if (w in NW) cur += NW[w]; else if (w === 'yuz') cur = (cur || 1) * 100; else if (w === 'bin') { tot += (cur || 1) * 1000; cur = 0; } else if (w === 'milyon') { tot += (cur || 1) * 1e6; cur = 0; } }); return tot + cur + ' '; });
+  const isAsk = (n, o) => /\?/.test(o || '') || /\b(ne kadar|kac|kacta|kim|kimler|kime|hangi|hangisi|nedir|neler|nasil|neden|mi|mu|misin|miyiz|midir|mudur|musun|muyuz)\b/.test(n);
+  const moneyAmt = (n) => {
+    const m = n.match(/(\d+(?:[.,]\d+)*)\s*(bin|milyon|mn)?\s*(?:tl|lira|try)\b/) || n.match(/(\d+(?:[.,]\d+)*)\s*(bin|milyon)\b/);
+    if (!m) return null; let v = num(m[1]); if (m[2] === 'bin') v *= 1e3; if (m[2] === 'milyon' || m[2] === 'mn') v *= 1e6;
+    return isFinite(v) && v > 0 ? { v, s: m[0] } : null;
+  };
+  const uniqBy = (arr, k) => { const seen = new Set(); return arr.filter((x) => { const v = x[k]; if (seen.has(v)) return false; seen.add(v); return true; }); };
+  const defPid = (proj) => (proj ? proj.id : C.active() !== 'all' ? C.active() : (SS.D.projects.find((p) => p.status === 'active') || SS.D.projects[0] || {}).id);
+  const matCat = (m) => ({ Demir: 'Demir / Beton', Beton: 'Demir / Beton', 'Kaba Malzeme': 'Kaba Malzeme', 'Kalıp / İskele': 'Kaba Malzeme' })[m.category] || 'İnce Malzeme';
+
+  /* ---------- doğal dille kayıt: harcama ---------- */
+  const PAYV = /\b(odedim|odedik|odendi|odeme (yaptim|yaptik|yapildi|ettim|ettik)|harcadim|harcadik|verdim|verdik|aldim|aldik|satin al(dim|dik|indi)|fatura (geldi|kesildi|kestiler|kesti)|borclandik|vadeli (aldik|aldim)|(harcama|gider|masraf) (ekle|gir|yaz|kaydet|olarak|kaydi))\b/;
+  const VADE = /\b(vadeli|veresiye|borca|borclan\w*|vade\w*|odenecek|cekle|senetle)\b/;
+  /* firma adındaki kelimeler kategoriyi şaşırtmasın ("Akın Beton"dan tuğla alımı Demir/Beton sanılıyordu) */
+  const inferCat = (n0, f) => { const fw = f ? N(f.name).split(/[ .,()/-]+/).filter((w) => w.length >= 3) : [], n = n0.split(' ').filter((t) => !fw.some((w) => t.startsWith(w))).join(' '); return findCat(n) || (/(hazir beton|beton|demir|donati|celik|hasir)/.test(n) ? 'Demir / Beton' : /(nakliye|nakliyat|kamyon|hafriyat|tasima)/.test(n) ? 'Nakliye'
+    : /(yevmiye|iscilik|usta|taseron)/.test(n) ? 'İşçilik' : /(ruhsat|belediye|vergi|sgk|noter|harc\b)/.test(n) ? 'Resmi Harçlar'
+      : /(boya|seramik|alci|parke|kapi|pencere|dograma|vitrifiye|sihhi|fayans)/.test(n) ? 'İnce Malzeme' : /(tugla|kum|cimento|micir|kalip|kereste|briket|gazbeton|kirec)/.test(n) ? 'Kaba Malzeme' : null)
+    || (f && (SS.D.expenses.filter((e) => e.firmId === f.id).sort((a, b) => b.date.localeCompare(a.date))[0] || {}).category) || 'Genel Giderler'; };
+  const DESC_DROP = new Set(['odedim', 'odedik', 'odendi', 'odeme', 'odemesi', 'yaptim', 'yaptik', 'yapildi', 'ettim', 'ettik', 'harcadim', 'harcadik', 'verdim', 'verdik', 'aldim', 'aldik', 'satin', 'fatura', 'faturasi', 'geldi', 'kesildi', 'kesti', 'kestiler', 'borclandik', 'vadeli', 'veresiye', 'harcama', 'harcamasi', 'gider', 'masraf', 'ekle', 'gir', 'yaz', 'kaydet', 'olarak', 'kaydi', 'bugun', 'dun', 'icin', 'gun', 'vade', 'vadeyle', 'ile', 'nakit', 'kartla', 'havale', 'eft', 'tl', 'lira', 'bin', 'milyon', 'try', 've', 'bir', 'da', 'de', 'olan', 'tutarinda', 'lutfen', 'santiye', 'santiyesi', 'santiyesine']);
+  const cleanDesc = (orig, f, proj) => {
+    const fw = [f && f.name, proj && proj.shortName, proj && proj.location].filter(Boolean).flatMap((x) => N(x).split(/[ .,()/-]+/)).filter((w) => w.length >= 3);
+    const toks = String(orig).replace(/[₺:;!?]/g, ' ').split(/\s+/).filter(Boolean).filter((w) => { const k = N(w).replace(/[^a-z0-9]/g, ''); return k && !/^\d/.test(k) && !DESC_DROP.has(k) && !fw.some((x) => k.startsWith(x)); })
+      .map((w) => (w.length > 5 ? w.replace(/([aeıioöuü])y[ae]$/i, '$1') : w));
+    const s = toks.join(' ').replace(/^[\s,.-]+|[\s,.-]+$/g, '');
+    return s.length >= 3 ? s.charAt(0).toLocaleUpperCase('tr') + s.slice(1) : '';
+  };
+
+  /* ---------- doğal dille kayıt: stok ---------- */
+  const QTY_RE = /(\d+(?:[.,]\d+)*)\s*(torba|ton|kg|adet|m3|m2|metre|mt|palet|lt|litre|kova|paket|rulo|bidon|cuval)\b/;
+  const unitKey = (u) => { const k = N(String(u || '').replace(/³/g, '3').replace(/²/g, '2')); return ({ mt: 'm', metre: 'm', litre: 'lt', cuval: 'torba' })[k] || k; };
+  const IN_RE = /\b(geldi|geldiler|gelen|teslim (aldik|alindi|edildi|ettiler)|indirildi|indirdik|bosaltildi|girdi|giris (yap|yapildi|yaptik)|stoga (ekle|gir|al)|depoya (geldi|girdi|alindi)|aldik|alindi|satin aldik)\b/;
+  const OUT_RE = /\b(kullandik|kullanildi|harcandi|cikti|cikis (yap|yapildi|yaptik)|cikildi|gonderildi|gonderdik|tuketildi|tukettik|sarf (edildi|ettik)|verildi|dokuldu|doktuk|serildi|orduk|orulecek)\b/;
+  const AREA_RE = [[/temel|radye/, 'Temel'], [/kolon|perde/, 'Kolon-Perde'], [/doseme|plak/, 'Döşeme'], [/duvar|orgu|tugla/, 'Duvar'], [/siva/, 'Sıva'], [/\bsap\b/, 'Şap'], [/tesisat/, 'Tesisat'], [/elektrik/, 'Elektrik'], [/cephe|mantolama/, 'Cephe']];
+  function stockParse(n) {
+    const m = n.match(QTY_RE); if (!m) return null;
+    const dir = OUT_RE.test(n) ? 'cikis' : IN_RE.test(n) ? 'giris' : null; if (!dir) return null;
+    const ms = findMats(n), uk = unitKey(m[2]); if (!ms.length) return { dir, qty: num(m[1]), unit: m[2], mat: null };
+    const mat = ms.find((x) => unitKey(x.unit) === uk) || ms.find((x) => (uk === 'ton' && unitKey(x.unit) === 'kg') || (uk === 'kg' && unitKey(x.unit) === 'ton')) || ms[0];
+    let qty = num(m[1]), conv = ''; const mu = unitKey(mat.unit);
+    if (uk === 'ton' && mu === 'kg') { qty *= 1000; conv = `${U.num(num(m[1]), 2)} ton = ${U.num(qty)} kg`; } else if (uk === 'kg' && mu === 'ton') { qty /= 1000; conv = `${U.num(num(m[1]))} kg = ${U.num(qty, 3)} ton`; }
+    return { dir, qty: U.round2(qty * 1000) / 1000, unit: m[2], mat, conv, mismatch: uk !== mu && !conv, many: ms.length > 1 };
+  }
+
+  /* ---------- doğal dille kayıt: puantaj ---------- */
+  const ATT_RE = [[/\b(gelmedi|gelmediler|gelmemis|devamsiz|yoktu)\b/, 'D'], [/\b(izinli|izin (aldi|kullandi|verdim|verildi)|izinde|raporlu|rapor aldi|hasta)\b/, 'I'], [/\byarim gun\b|\byarim\b/, 'Y'], [/\b(fazla mesai|mesaiye kaldi|mesai yapti|mesai yaptilar|gece calisti)\b/, 'FM'], [/\b(geldi|geldiler|burada|tam gun|calisti|calistilar|sahada|isbasi yapti)\b/, 'T']];
+  const EVERY = /\b(herkes|hepsi|tum ekip|tum personel|butun ekip|butun personel|tum isciler|ekip tam|diger(leri|ler)|kalan(lar)?)\b/;
+  function attParse(n, orig) {
+    if (/\b(yarin|haftaya|gelecek hafta|gelmeyecek)\b/.test(n) && (/\b(gelmeyecek|gelmez|izinli|izin|gelecek|calisacak)\b/.test(n)) && (findWorkers(n).length || EVERY.test(n))) return { future: true };
+    const clauses = String(orig || n).split(/[,;]|\s(?:ama|fakat|ancak)\s/i).map((x) => wordNums(N(x))).filter(Boolean), map = {}; let any = false;
+    const all = C.workers();
+    clauses.filter((c) => EVERY.test(c)).concat(clauses.filter((c) => !EVERY.test(c))).forEach((c) => {
+      const code = (ATT_RE.find(([re]) => re.test(c)) || [])[1]; if (!code) return;
+      if (EVERY.test(c)) { const ex = /haric|disinda/.test(c) ? findWorkers(c.split(/haric|disinda/)[0]) : []; all.filter((w) => !ex.includes(w)).forEach((w) => { map[w.id] = code; }); any = true; ex.forEach((w) => { if (map[w.id] === code) delete map[w.id]; }); }
+      else { const ws = findWorkers(c); ws.forEach((w) => { map[w.id] = code; }); if (ws.length) any = true; }
+    });
+    return any && Object.keys(map).length ? { map, date: parseDay(n) } : null;
+  }
+
+  Object.assign(A, {
+    nlexp(n, orig) {
+      const am = moneyAmt(n); if (!am) return null;
+      const f = findFirm(n), proj = findProj(n), date = parseDay(n), vade = VADE.test(n) && !/\b(odedim|odedik|odendi|pesin)\b/.test(n), dm = n.match(/(\d+)\s*gun(luk)? (vade|vadeli|sonra)/);
+      const rec = { projectId: defPid(proj), date, category: inferCat(n, f), amount: U.round2(am.v), firmId: f ? f.id : '', status: vade ? 'Vadeli' : 'Ödendi', dueDate: vade ? U.addDays(date, dm ? +dm[1] : 30) : '' };
+      rec.desc = cleanDesc(orig, f, proj) || `${f ? f.name + ' ' : ''}${vade ? 'alımı' : 'ödemesi'}`;
+      const open = f ? SS.D.expenses.filter((e) => e.firmId === f.id && e.status !== 'Ödendi') : [], match = !vade && open.find((e) => Math.abs(e.amount - am.v) < 1);
+      const rows = [['Tutar', `<b>${U.money2(rec.amount)}</b>`], ['Firma', f ? esc(f.name) : '<span class="sub">belirtilmedi</span>'], ['Kategori', esc(rec.category)], ['Açıklama', esc(rec.desc)], ['Tarih', U.fmtDate(rec.date)], ['Durum', vade ? `Vadeli · vade ${U.fmtDate(rec.dueDate)}` : 'Ödendi'], ['Şantiye', esc(ui.projectName(rec.projectId))]];
+      return {
+        html: `${match ? `<b>${esc(f.name)}</b> firmasının tam bu tutarda açık borcu var: <b>${esc(match.desc)}</b> (${U.fmtDate(match.date)}). Bu ödeme o borç için mi?` : 'Şu harcamayı kaydedeyim mi?'}${tbl(['Alan', 'Değer'], rows)}${open.length && !match && !vade ? `<span class="sub">${esc(f.name)} firmasının ${open.length} açık (vadeli) kaydı var, toplam ${M(U.sum(open, (e) => e.amount))}. Bu ödeme onlardan biri içinse Harcamalar sayfasında ilgili kaydı “Ödendi” işaretleyin.</span>` : ''}${!f ? '<span class="sub">Firma adını cümlede geçirirseniz (ör. “Akın Beton’a…”) cari hesabına da işlerim.</span>' : ''}`,
+        actions: [...(match ? [act('Mevcut borcu ödendi işaretle', 'ai.payExp', { id: match.id }, 'check')] : []), act(match ? 'Yeni harcama olarak kaydet' : 'Kaydet', 'ai.saveExp', { json: JSON.stringify(rec) }, match ? 'plus' : 'check'), act('Formda düzenle', 'exp.new', { preset: JSON.stringify(rec) }, 'edit')],
+        links: [L('Harcamalar', 'expenses')],
+      };
+    },
+    nlstock(n, orig) {
+      const sp = stockParse(n); if (!sp) return null;
+      if (!sp.mat) return { html: `Bu cümlede tanımlı bir malzeme bulamadım (${U.num(sp.qty, 2)} ${esc(sp.unit)}). Önce malzemeyi stok kartı olarak tanımlayın; sonra aynı cümleyi tekrar yazabilirsiniz.`, actions: [act('Malzeme tanımla', 'mat.new', {}, 'box')], links: [L('Stok', 'stock')] };
+      const m = sp.mat, giris = sp.dir === 'giris', cur = C.stock(m), after = giris ? cur + sp.qty : cur - sp.qty, am = giris ? moneyAmt(n) : null, f = giris ? findFirm(n) : null, date = parseDay(n);
+      const area = giris ? '' : (AREA_RE.find(([re]) => re.test(n)) || [])[1] || 'Genel', price = am ? am.v / sp.qty : m.price || 0, wb = (n.match(/irsaliye\s*(?:no\s*)?([a-z]*-?\d[\w-]*)/) || [])[1];
+      const rec = { materialId: m.id, type: sp.dir, qty: sp.qty, date, price: U.round2(price), firmId: f ? f.id : '', area, note: giris ? '' : String(orig).slice(0, 80), waybill: wb ? wb.toLocaleUpperCase('tr') : '', amount: am ? U.round2(am.v) : 0, expStatus: /\b(odedim|odedik|pesin|nakit)\b/.test(n) ? 'Ödendi' : 'Vadeli' };
+      const lack = !giris && sp.qty > cur + 1e-9, qs = U.num(sp.qty, sp.qty % 1 ? 2 : 0);
+      const rows = [['Malzeme', esc(m.name)], ['Hareket', giris ? 'Giriş (irsaliye)' : 'Çıkış (kullanım)'], ['Miktar', `<b>${qs} ${esc(m.unit)}</b>${sp.conv ? ` <span class="sub">(${sp.conv})</span>` : ''}`], ['Tarih', U.fmtDate(date)], ...(area ? [['Kullanım alanı', area]] : []), ...(f ? [['Tedarikçi', esc(f.name)]] : []), ...(rec.waybill ? [['İrsaliye no', esc(rec.waybill)]] : []), ...(am ? [['Tutar', `${M(am.v)} · birim ${U.money2(price)}/${esc(m.unit)}`], ['Harcamaya işlenecek', rec.expStatus]] : []), ['Stok', `${U.num(cur, 1)} → <b class="${!giris && m.critical > 0 && after <= m.critical ? 'neg' : ''}">${U.num(after, 1)}</b> ${esc(m.unit)}`]];
+      const warn = `${lack ? `<b class="neg">Stok yetersiz: mevcut ${U.num(cur, 1)} ${esc(m.unit)}.</b> Eksik bir giriş olabilir; önce girişleri kontrol edin.<br>` : ''}${sp.mismatch ? `<span class="wrn">Dikkat: “${esc(sp.unit)}” yazdınız, malzemenin birimi “${esc(m.unit)}”. Miktarı formda kontrol edin.</span><br>` : ''}${sp.many ? `<span class="sub">Birden fazla malzeme eşleşti; “${esc(m.name)}” seçildi. Değilse formdan değiştirin.</span><br>` : ''}${!giris && m.critical > 0 && after <= m.critical && !lack ? `<span class="wrn">Bu çıkıştan sonra stok kritik seviyenin (${U.num(m.critical)} ${esc(m.unit)}) altına iner.</span>` : ''}`;
+      const formAct = act('Formda aç', giris ? 'stock.in' : 'stock.out', { mid: m.id, qty: sp.qty }, 'edit');
+      return { html: `Şu stok hareketini kaydedeyim mi?${tbl(['Alan', 'Değer'], rows)}${warn}`, actions: lack || sp.mismatch ? [formAct] : [act('Kaydet', 'ai.saveMove', { json: JSON.stringify(rec) }, 'check'), formAct], links: [L('Stok', 'stock')] };
+    },
+    nlatt(n, orig) {
+      const ap = attParse(n, orig); if (!ap) return null;
+      if (ap.future) return { html: 'İleri tarih için puantaj işaretlenmez; puantaj o gün alınır. İsterseniz hatırlatma olarak görev ekleyebilirim: “yarın için görev ekle: …”', chips: ['Bugün sahada kaç kişi var?'] };
+      const day = SS.D.attendance[ap.date] || {}, A2 = SS.C.att, ids = Object.keys(ap.map), lab = (c) => (c ? A2[c].label : '—');
+      const rows = ids.map((id) => { const w = SS.D.workers.find((x) => x.id === id); return [esc(w.name), lab(day[id]), `<b>${lab(ap.map[id])}</b>`]; });
+      return { html: `<b>${ap.date === U.today() ? 'Bugünün' : U.fmtDate(ap.date) + ' tarihinin'}</b> puantajını şöyle işaretleyeyim mi?${tbl(['Personel', 'Şu an', 'Yeni'], rows)}${ap.date !== U.today() ? '<span class="wrn">Geçmiş tarihli puantaj düzeltmesi.</span>' : ''}`, actions: [act('Puantajı işle', 'ai.saveAtt', { json: JSON.stringify(ap) }, 'check')], links: [L('Günlük puantaj', 'workforce')] };
+    },
+    compare() {
+      const ps = SS.D.projects.filter((p) => p.status === 'active');
+      if (ps.length < 2) return { html: ps.length ? 'Karşılaştırma için en az iki aktif şantiye gerekir. Tek şantiyeniz için genel özeti verebilirim.' : 'Aktif şantiye yok.', chips: ['Genel durum özeti ver', 'Şantiye takvime göre nasıl gidiyor?'] };
+      const mk = U.monthKey(U.today());
+      const rows = ps.map((p) => scoped(p.id, () => { const t = C.totals(), f = C.forecast(p); return { p, pg: C.progress(p), pl: C.planned(p), sp: C.spent(p.id), mtd: U.sum(C.expenses({ from: U.monthStart(mk), to: U.today() }), (e) => e.amount), heads: C.presentToday().heads, cr: C.criticalMats().length, pun: C.scope('punch').filter((x) => x.status !== 'Çözüldü').length, debt: t.payable + t.hakBorc, f }; }));
+      const late = rows.slice().sort((a, b) => (a.pg - a.pl) - (b.pg - b.pl))[0], spend = rows.slice().sort((a, b) => b.mtd - a.mtd)[0], risk = rows.filter((x) => x.f && x.f.pct > 5).sort((a, b) => b.f.pct - a.f.pct)[0];
+      return { html: `<b>Şantiye karşılaştırması</b> (${ps.length} aktif)${tbl(['Şantiye', 'İlerleme / plan', 'Harcanan', 'Bu ay', 'Sahada', 'Borç'], rows.map((x) => [esc(x.p.shortName), `<b class="${x.pg - x.pl < -5 ? 'neg' : ''}">%${U.num(x.pg)}</b> / %${U.num(x.pl)}`, `${U.compact(x.sp)}${x.p.totalBudget ? ` <span class="sub">(%${U.num((x.sp / x.p.totalBudget) * 100)})</span>` : ''}`, U.compact(x.mtd), `${x.heads}`, U.compact(x.debt)]))}${ul([late && late.pg - late.pl < -2 ? `Takvimin en gerisinde: <b>${esc(late.p.shortName)}</b> (%${U.num(late.pl - late.pg)} geride).` : 'Tüm şantiyeler takvimle uyumlu görünüyor.', spend && spend.mtd ? `Bu ay en çok harcayan: <b>${esc(spend.p.shortName)}</b> (${M(spend.mtd)}).` : '', risk ? `<b class="neg">Bütçe riski:</b> ${esc(risk.p.shortName)} bu hızla %${U.num(risk.f.pct)} aşabilir.` : '', ...rows.filter((x) => x.cr || x.pun).map((x) => `${esc(x.p.shortName)}: ${x.cr ? x.cr + ' kritik stok' : ''}${x.cr && x.pun ? ', ' : ''}${x.pun ? x.pun + ' açık eksik/kusur' : ''}.`)].filter(Boolean))}`, links: [L('Projeler', 'projects')], chips: ['Bütçeyi aşar mıyız?', 'Haftalık rapor hazırla'] };
+    },
+    report(n, r) {
+      const t = U.today(); r = r || (/gunluk|bugun/.test(n) ? { from: t, to: t, label: 'bugün' } : /aylik/.test(n) ? { from: U.monthStart(U.monthKey(t)), to: t, label: 'bu ay' } : { from: U.addDays(t, -6), to: t, label: 'son 7 gün' });
+      const inR = (d) => !!d && C.inRange(d, r.from, r.to), ps = C.projects().filter((p) => p.status === 'active'), sec = (title, items) => (items.filter(Boolean).length ? `<br><b>${title}</b>${ul(items.filter(Boolean))}` : '');
+      const diary = C.scope('diary').filter((d) => inR(d.date)).sort((a, b) => a.date.localeCompare(b.date));
+      let hs = 0, hd = 0; U.dates(r.from, r.to).forEach((d) => { const pr = C.presentToday(d); if (pr.marked) { hs += pr.heads; hd++; } });
+      const conc = C.scope('concrete').filter((c) => inR(c.date)), mats = C.scope('materials'), insBy = {};
+      SS.D.movements.filter((x) => x.type === 'giris' && inR(x.date)).forEach((x) => { const m = mats.find((y) => y.id === x.materialId); if (m) insBy[m.id] = { m, q: ((insBy[m.id] || {}).q || 0) + x.qty }; });
+      const exps = C.expenses({ from: r.from, to: r.to }), paid = C.expenses().filter((e) => e.status === 'Ödendi' && inR(C.cashDate(e))), byC = {}; exps.forEach((e) => (byC[e.category] = (byC[e.category] || 0) + e.amount));
+      const coll = U.sum(C.installments().filter((p) => p.paid && inR(p.paidDate || p.due)), (p) => p.amount);
+      const sf = C.scope('safety').filter((x) => inR(x.date)), pun = C.scope('punch').filter((x) => x.status !== 'Çözüldü' && ['Kritik', 'Yüksek'].includes(x.priority));
+      const nx = U.addDays(t, 7), todos = openTodos().filter((x) => x.due && x.due <= nx), tests = []; C.scope('concrete').forEach((c) => C.concreteTests(c).filter((x) => !x.done && x.due <= nx).forEach((x) => tests.push({ c, x })));
+      const pays = C.expenses().filter((e) => e.status !== 'Ödendi' && e.dueDate && e.dueDate <= nx), bad = C.alerts().filter((a) => a.level === 'bad').slice(0, 4);
+      const head = `<b>${esc(SS.cfg.company || 'Şantiye')} — ${r.label} raporu</b><br><span class="sub">${U.fmtDate(r.from)}${r.from !== r.to ? ' – ' + U.fmtDate(r.to) : ''} · ${ps.length ? ps.map((p) => esc(p.shortName)).join(', ') : 'tüm şantiyeler'}</span>`;
+      const body = sec('İlerleme', ps.map((p) => `${esc(p.shortName)}: %${U.num(C.progress(p), 1)} (plan %${U.num(C.planned(p))})`))
+        + sec('Saha', [hd ? `Ortalama ${U.num(hs / hd, 1)} kişi/gün (${hd} gün puantaj)` : '', diary.length ? `${diary.length} defter kaydı${diary.some((d) => d.stopped) ? ` · ${diary.filter((d) => d.stopped).length} gün iş durması (${U.sum(diary, (d) => d.stopHours || 0)} sa)` : ''}` : '', ...diary.slice(-5).map((d) => `${U.fmtDateShort(d.date)}: ${esc(d.work || '—')}`)])
+        + sec('Beton ve malzeme', [conc.length ? `${U.num(U.sum(conc, (c) => c.qty), 1)} m³ beton döküldü (${conc.map((c) => esc(c.element)).slice(0, 3).join(', ')}${conc.length > 3 ? '…' : ''})` : '', ...Object.values(insBy).slice(0, 5).map((x) => `Gelen: ${esc(x.m.name)} ${U.num(x.q, x.q % 1 ? 1 : 0)} ${esc(x.m.unit)}`)])
+        + sec('Finans', [exps.length ? `Gider: ${M(U.sum(exps, (e) => e.amount))} (${Object.entries(byC).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${U.compact(v)}`).join(', ')})` : '', paid.length ? `Yapılan ödeme: ${M(U.sum(paid, (e) => e.amount))}` : '', coll ? `Tahsilat: ${M(coll)}` : ''])
+        + sec('İSG ve kalite', [sf.length ? `${sf.length} İSG kontrolü, ortalama skor %${U.num(U.sum(sf, (x) => x.score) / sf.length)}` : 'Bu dönemde İSG kontrolü kaydı yok', pun.length ? `${pun.length} açık kritik/yüksek eksik: ${pun.slice(0, 3).map((x) => esc(x.title)).join(', ')}` : ''])
+        + sec('Dikkat', bad.map((a) => `${esc(a.title)} — ${esc(a.text)}`))
+        + sec('Önümüzdeki 7 gün', [...todos.slice(0, 4).map((x) => `${x.due < t ? '(gecikti) ' : U.fmtDateShort(x.due) + ': '}${esc(x.title)}`), ...tests.slice(0, 3).map(({ c, x }) => `${U.fmtDateShort(x.due)}: ${esc(c.element)} ${x.day}. gün numune kırımı`), pays.length ? `${pays.length} ödeme vadesi, toplam ${M(U.sum(pays, (e) => e.amount))}` : '']);
+      if (r.label === 'son 7 gün' && SS.cfg.lastWeekly !== weekKey()) { SS.cfg.lastWeekly = weekKey(); SS.store.save(); }
+      return { html: `${head}${body || '<br>Bu dönem için kayıt bulunamadı.'}<br><span class="sub">— ${esc(SS.cfg.user || '')} · Şantiye Şefi</span>`, share: true, links: [L('PDF / Excel raporlar', 'reports')], chips: ['Şantiyeleri karşılaştır', 'Bütçeyi aşar mıyız?', 'Aylık rapor hazırla'] };
+    },
+    dupes() {
+      const dup = C.dupExpenses(), odd = C.oddExpenses().slice(0, 5), neg = C.scope('materials').filter((m) => C.stock(m) < -1e-9);
+      if (!dup.length && !odd.length && !neg.length) return { html: 'Kayıtlarınızda mükerrer harcama, olağandışı tutar veya eksiye düşmüş stok bulamadım. ✅<br><span class="sub">Kontrol edilenler: 3 gün içinde aynı firma, tutar ve açıklamayla girilmiş harcamalar; kategorisinin olağan tutarının 4 katını aşan harcamalar; eksi stok.</span>', links: [L('Harcamalar', 'expenses')] };
+      return { html: `<b>Veri kontrolü</b>${dup.length ? `<br><b class="wrn">${dup.length} olası mükerrer harcama</b>${tbl(['Kayıt', 'Tarihler', 'Tutar'], dup.slice(0, 6).map(([a, b]) => [esc(a.desc), `${U.fmtDateShort(a.date)} / ${U.fmtDateShort(b.date)}`, M(a.amount)]))}` : ''}${odd.length ? `<b>Olağandışı yüksek tutarlar</b>${tbl(['Kayıt', 'Tutar', 'Kategori ortalaması'], odd.map((x) => [esc(x.e.desc), M(x.e.amount), `${M(x.med)} (×${U.num(x.k, 1)})`]))}` : ''}${neg.length ? `<b class="neg">Eksiye düşmüş stok:</b> ${neg.map((m) => `${esc(m.name)} (${U.num(C.stock(m), 1)} ${esc(m.unit)})`).join(', ')} — bir giriş unutulmuş olabilir.` : ''}<br><span class="sub">Bunlar yalnızca uyarıdır; kaydı açıp kontrol edin.</span>`, actions: dup.length ? [act('Mükerrer olabilecek kaydı aç', 'exp.edit', { id: dup[0][1].id }, 'edit')] : [], links: [L('Harcamalar', 'expenses'), ...(neg.length ? [L('Stok', 'stock')] : [])] };
+    },
+    price(n) {
+      const ms = findMats(n), list = (ms.length ? ms : C.scope('materials')).map((m) => ({ m, h: C.priceHistory(m), pc: C.priceChange(m) })).filter((x) => x.h.length);
+      if (!list.length) return { html: ms.length ? `<b>${esc(ms[0].name)}</b> için birim fiyatlı giriş kaydı yok. Malzeme girişlerinde birim fiyat girdikçe fiyat değişimini izlerim.` : 'Fiyat geçmişi için birim fiyatlı malzeme girişi bulunamadı.', links: [L('Stok', 'stock')] };
+      if (ms.length && list.length === 1) {
+        const { m, h, pc } = list[0], tq = U.sum(h, (x) => x.qty), avg = tq ? U.sum(h, (x) => x.qty * x.price) / tq : 0;
+        return { html: `<b>${esc(m.name)}</b> alış fiyatı${pc ? `: son alış <b>${U.money2(pc.to.price)}/${esc(m.unit)}</b> — önceki alışa göre <b class="${pc.pct > 0 ? 'neg' : 'pos'}">${pc.pct >= 0 ? '▲' : '▼'} %${U.num(Math.abs(pc.pct), 1)}</b>${pc.n > 2 ? `, ilk kayda (${U.fmtDate(pc.first.date)}) göre %${U.num(pc.firstPct, 1)}` : ''}.` : ` ${U.money2(h[0].price)}/${esc(m.unit)} (tek fiyat kaydı).`}<br>Ağırlıklı ortalama: ${U.money2(avg)}/${esc(m.unit)}.${tbl(['Tarih', 'Miktar', 'Birim fiyat', 'Firma'], h.slice(-8).reverse().map((x) => [U.fmtDate(x.date), `${U.num(x.qty, 1)} ${esc(m.unit)}`, U.money2(x.price), esc(x.firmId ? ui.firmName(x.firmId) : '—')]))}`, links: [L('Stok hareketleri', 'stock')] };
+      }
+      const ch = list.filter((x) => x.pc).sort((a, b) => Math.abs(b.pc.pct) - Math.abs(a.pc.pct));
+      return { html: ch.length ? `<b>Malzeme fiyat değişimleri</b> (son iki alış)${tbl(['Malzeme', 'Son fiyat', 'Değişim'], ch.slice(0, 8).map((x) => [esc(x.m.name), `${U.money2(x.pc.to.price)}/${esc(x.m.unit)}`, `<b class="${x.pc.pct > 0.5 ? 'neg' : x.pc.pct < -0.5 ? 'pos' : ''}">${x.pc.pct >= 0 ? '+' : ''}%${U.num(x.pc.pct, 1)}</b>`]))}` : 'Karşılaştırma için en az iki fiyatlı alış gereken malzeme yok.', links: [L('Stok', 'stock')] };
+    },
+    advances(n, r) {
+      r = r || { from: U.monthStart(U.monthKey(U.today())), to: U.today(), label: 'bu ay' };
+      const ws = C.workers(), l = SS.D.advances.filter((a) => ws.some((w) => w.id === a.workerId) && C.inRange(a.date, r.from, r.to));
+      if (!l.length) return { html: `<b>${r.label}</b> için avans kaydı yok.`, actions: [act('Avans ver', 'adv.new', {}, 'wallet')], links: [L('Puantaj & maaş', 'workforce')] };
+      const by = U.groupBy(l, (a) => a.workerId), rows = Object.entries(by).map(([id, a]) => ({ w: ws.find((x) => x.id === id), n: a.length, s: U.sum(a, (x) => x.amount) })).sort((a, b) => b.s - a.s);
+      return { html: `<b>${r.label}</b> verilen avans:<span class="big-n">${M(U.sum(l, (a) => a.amount))}</span>${rows.length} kişiye ${l.length} ödeme.${tbl(['Personel', 'Adet', 'Toplam'], rows.map((x) => [esc(x.w.name), x.n, M(x.s)]))}<span class="sub">Avanslar ay sonu maaş hesabında otomatik düşülür.</span>`, links: [L('Puantaj & maaş', 'workforce')], chips: ['Bu ay maaş toplamı ne kadar?'] };
+    },
+    hakedis() {
+      const cs = C.scope('contracts'); if (!cs.length) return { html: 'Henüz sözleşme yok; hakediş takibi sözleşmeye bağlı çalışır.', links: [L('Sözleşmeler', 'contracts')] };
+      const rows = cs.map((c) => ({ c, s: C.contractStats(c) })), draft = SS.D.hakedis.filter((h) => h.status === 'Taslak' && cs.some((c) => c.id === h.contractId)).length;
+      const part = (title, l) => (l.length ? `<br><b>${title}</b>${tbl(['Sözleşme', 'İlerleme', 'Faturalanan', 'Bakiye'], l.map(({ c, s }) => [`${esc(c.title)}<br><span class="sub">${esc(ui.firmName(c.firmId))}</span>`, `%${U.num(s.cumPct, 1)}`, U.compact(s.billed), `<b>${U.compact(s.balance)}</b>`]))}Toplam bakiye: <b>${M(U.sum(l, (x) => x.s.balance))}</b>` : '');
+      return { html: `<b>Hakediş durumu</b>${draft ? ` — <span class="wrn">${draft} taslak onay bekliyor</span>` : ''}${part('Ödeyeceğimiz (taşeron / tedarikçi)', rows.filter((x) => x.c.dir !== 'gelir'))}${part('Alacağımız (işveren)', rows.filter((x) => x.c.dir === 'gelir'))}`, links: [L('Hakediş', 'hakedis'), L('Sözleşmeler', 'contracts')], chips: ['Kime ne kadar borcumuz var?'] };
+    },
+    absent(n, r) {
+      r = r || { from: U.addDays(U.today(), -29), to: U.today(), label: 'son 30 gün' };
+      const ds = U.dates(r.from, r.to), rows = C.workers().map((w) => { let d = 0, i = 0, mk = 0; ds.forEach((x) => { const c = (SS.D.attendance[x] || {})[w.id]; if (c) { mk++; if (c === 'D') d++; if (c === 'I') i++; } }); return { w, d, i, mk }; }).filter((x) => x.mk);
+      if (!rows.length) return { html: `<b>${r.label}</b> için puantaj kaydı yok.`, actions: [act('Puantaj al', 'wf.today', {}, 'users')] };
+      const top = rows.filter((x) => x.d || x.i).sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 8);
+      return { html: top.length ? `<b>${r.label}</b> devamsızlık / izin sıralaması:${tbl(['Personel', 'Devamsız', 'İzinli', 'Oran'], top.map((x) => [esc(x.w.name), x.d, x.i, `<b class="${x.d / x.mk > 0.1 ? 'neg' : ''}">%${U.num((x.d / x.mk) * 100)}</b>`]))}<span class="sub">Oran = devamsız gün ÷ puantajı işaretlenen gün.</span>` : `<b>${r.label}</b> içinde devamsızlık veya izin kaydı yok. ✅`, links: [L('Puantaj', 'workforce')] };
+    },
+  });
+
   /* ---------- hesap sorularını metinden çöz ---------- */
   function calcFromText(raw) {
     const n = N(raw), ns = nums(n), g = (re) => { const m = n.match(re); return m ? num(m[1]) : null; };
@@ -330,20 +624,31 @@
     { id: 'who', s: (n) => W(n, [[/sen kimsin|adin ne|kimsin|nesin/, 20]]), run: () => A.who() },
     { id: 'help', s: (n) => W(n, [[/yardim|neler yapabil|ne yapabil|ne sorabil|nasil kullan|ozelliklerin|komutlar/, 15]]), run: () => A.help() },
     { id: 'todoadd', s: (n) => W(n, [[/(gorev|hatirlatma|not)\b.{0,25}\b(ekle|olustur|yaz|al)\b/, 25], [/\bhatirlat\b/, 20], [/\bgorev\s*:/, 25]]), run: (n, r, q, orig) => A.todoadd(orig || q) },
-    { id: 'cmd', s: (n) => (/\b(ekle|gir|kaydet|yap|al|ac|baslat|olustur)\b/.test(n) && /(harcama|gider|odeme|stok giris|malzeme giris|stok cikis|malzeme cikis|puantaj|defter|isg kontrol|kusur|makine kaydi|siparis|talep|numune|beton dokum)/.test(n) && !/ne kadar|kac |kim |hangi|nedir|neler/.test(n) ? 22 : 0), run: (n) => A.cmd(n) },
+    { id: 'cmd', s: (n) => (/\b(ekle|gir|kaydet|yap|al|ac|baslat|olustur|ver)\b/.test(n) && /(harcama|gider|odeme|stok giris|malzeme giris|stok cikis|malzeme cikis|puantaj|defter|isg kontrol|kusur|makine kaydi|siparis|talep|numune|beton dokum|avans)/.test(n) && !/ne kadar|kac |kim |hangi|nedir|neler/.test(n) ? 22 : 0), run: (n) => A.cmd(n) },
     { id: 'calc', s: (n, q) => (calcFromText(q) ? 24 : 0), run: (n, r, q) => A.calc(calcFromText(q)) },
-    { id: 'wx', s: (n) => W(n, [[/hava (durumu|nasil|tahmin|raporu)|havada|hava nasil/, 12], [/yagmur|yagis|kar yag|ruzgar|firtina|sicaklik|kac derece|don olay|dolu\b/, 7], [/(beton|vinc|iskele|siva|boya|hafriyat|kazi|cephe).{0,30}(uygun|olur mu|yapilir mi|yapabilir|dokulur|dokebilir|calisir mi|calisabilir|calisilir|kurulur mu|kurulabilir)/, 14], [/yarin|onumuzdeki|bu hafta|haftalik/, 1], [/kac gun|durduk|durma|nedeniyle|gecen|son \d+/, -14], [/nasil (yapilir|dokulur|olmali|yapmali|kurulur)|nedir|ne demek|neden|onlemleri|nelere dikkat/, -16]]), run: (n) => A.wx(n) },
+    /* yazarak kayıt: "50 torba çimento geldi", "Akın Beton'a 45 bin TL ödedim", "Ahmet bugün gelmedi" (her zaman onay ister) */
+    { id: 'nlstock', d: D, s: (n, q, o) => { if (isAsk(n, o)) return 0; const sp = stockParse(n); return sp && (sp.mat || !moneyAmt(n)) ? 27 : 0; }, run: (n, r, q, o) => A.nlstock(n, o) },
+    { id: 'nlexp', d: D, s: (n, q, o) => (!isAsk(n, o) && moneyAmt(n) && PAYV.test(n) ? 26 : 0), run: (n, r, q, o) => A.nlexp(n, o) },
+    { id: 'nlatt', d: D, s: (n, q, o) => (!isAsk(n, o) && attParse(n, o) ? 26 : 0), run: (n, r, q, o) => A.nlatt(n, o) },
+    { id: 'report', d: D, s: (n) => W(n, [[/rapor (hazirla|olustur|yaz|cikar|ver|at|gonder|lazim|istiyorum)|(haftalik|gunluk|aylik) (rapor|ozet)|patron(a|un|um)? (icin|ozet|rapor)|isverene (rapor|ozet)|whatsapp.{0,12}(rapor|ozet)/, 18]]), run: (n, r) => A.report(n, r) },
+    { id: 'compare', d: D, s: (n) => W(n, [[/karsilastir|kiyasla|santiyeler(in|i)? (durum|ozet|nasil)|tum santiyeler|hangi santiye (geride|daha|en)/, 16]]), run: () => A.compare() },
+    { id: 'dupes', d: D, s: (n) => W(n, [[/mukerrer|cift kayit|iki kez|tekrarlanan|tekrar girilmis|ayni (harcama|kayit|fatura)|hatali kayit|anormal|olagan ?disi|supheli|tutarsiz|veri kontrol|kayitlari kontrol/, 16]]), run: () => A.dupes() },
+    { id: 'price', d: D, s: (n) => W(n, [[/fiyat(i|lar|lari)?.{0,25}(art|dus|degis|nasil|ne kadar|trend|gecmis|son|oldu|durum)|zam (geldi|var|yapti|gelmis)|birim fiyat|fiyat gecmisi|pahalan/, 15]]), run: (n) => A.price(n) },
+    { id: 'advances', d: D, s: (n) => (/avans/.test(n) && !/avans (ver|ekle|gir)/.test(n) ? W(n, [[/avans/, 12], [/kim|ne kadar|toplam|liste/, 2]]) : 0), run: (n, r) => A.advances(n, r) },
+    { id: 'hakedis', d: D, s: (n) => (/hakedis/.test(n) ? W(n, [[/hakedis/, 9], [/durum|bakiye|ne kadar|kalan|odenen|ozet|liste/, 4]]) : 0), run: () => A.hakedis() },
+    { id: 'absent', d: D, s: (n) => W(n, [[/en (cok|fazla) (devamsiz|gelmeyen|izin)|devamsizlik (yapan|orani|siralama|listesi)|kim(ler)? (cok )?(gelmiyor|devamsiz)|devamsizlar/, 16]]), run: (n, r) => A.absent(n, r) },
+    { id: 'wx', s: (n) => W(n, [[/hava (durum|nasil|tahmin|raporu)|havada|hava nasil/, 12], [/yagmur|yagis|kar yag|ruzgar|firtina|sicaklik|kac derece|don olay|dolu\b/, 7], [/(beton|vinc|iskele|siva|boya|hafriyat|kazi|cephe).{0,30}(uygun|olur mu|yapilir mi|yapabilir|dokulur|dokebilir|calisir mi|calisabilir|calisilir|kurulur mu|kurulabilir)/, 14], [/yarin|onumuzdeki|bu hafta|haftalik/, 1], [/kac gun|durduk|durma|nedeniyle|gecen|son \d+/, -14], [/nasil (yapilir|dokulur|olmali|yapmali|kurulur)|nedir|ne demek|neden|onlemleri|nelere dikkat/, -16]]), run: (n) => A.wx(n) },
     { id: 'briefing', d: D, s: (n) => W(n, [[/bugun (ne|neler)|ne yapmaliyim|ne yapacagiz|yapilacak|gundem|oncelik|brifing|sabah|gunluk (ozet|plan|rapor)|bugunku/, 13], [/yapmal|yapacak/, 2]]), run: () => A.briefing() },
-    { id: 'concrete', d: D, s: (n) => W(n, [[/numune|kirim|slump|\bkup\b|beton dokum|dokum kayit|beton sonuc|beton takip/, 14], [/beton/, 2], [/bekleyen|kirilacak|sonuc/, 2]]), run: () => A.concrete() },
+    { id: 'concrete', d: D, s: (n) => W(n, [[/numune|kirim|slump|\bkup\b|beton dokum|dokum kayit|beton sonuc|beton takip/, 14], [/kac m3 beton|ne kadar beton|beton (miktar|toplam|hacm)|beton dok(tuk|ulen|uldu)|m3 beton dok/, 16], [/beton/, 2], [/bekleyen|kirilacak|sonuc/, 2]]), run: (n, r) => A.concrete(n, /kac m3|ne kadar beton|miktar|toplam|hacm|doktuk|dokulen|dokuldu/.test(n) ? r || { from: U.monthStart(U.monthKey(U.today())), to: U.today(), label: 'bu ay' } : null) },
     { id: 'orders', d: D, s: (n) => W(n, [[/siparis|satin alma|talep|teslimat|teslim/, 8], [/bekleyen|acik|geciken|durum/, 2]]) - (/ne siparis|siparis (ver|onerisi)|ne almaliyim/.test(n) ? 20 : 0), run: () => A.orders() },
     { id: 'reorder', d: D, s: (n) => W(n, [[/ne siparis|siparis (ver|onerisi)|ne almaliyim|ne temin|eksik malzeme|satin almam|tedarik et/, 16]]), run: () => A.reorder() },
     { id: 'todo', d: D, s: (n) => W(n, [[/gorev|yapilacak(lar)? liste|is listesi|hatirlatma|toplanti/, 9], [/acik|bekleyen|geciken|benim|neler/, 2]]), run: () => A.todo() },
     { id: 'forecast', d: D, s: (n) => W(n, [[/butce.{0,20}(as|yet|kal|tahmin)|asar mi|asiyor mu|tahmini (maliyet|bitis maliyet)|\beac\b|projeksiyon|kalan butce/, 16]]), run: () => A.forecast() },
     { id: 'cashfc', d: D, s: (n) => W(n, [[/(onumuzdeki|gelecek|sonraki).{0,15}(gun|hafta|ay).{0,20}(nakit|odeme|tahsilat|para)|nakit (tahmin|akis|durum)|likidite|nakit yeter/, 15]]), run: () => A.cashfc() },
-    { id: 'attendance', d: D, s: (n) => (/(kac|kimse|kim|kimler).*(kisi|isci|personel|calisan)|sahada|devamsiz|bugun.*calis|puantaj durumu|kim gelmedi|yoklama|gelmeyen/.test(n) && !/maliyet|tutar|maas|para/.test(n) ? 12 : 0), run: (n) => A.attendance(n) },
+    { id: 'attendance', d: D, s: (n) => (/(kac|kimse|kim|kimler).*(kisi|isci|personel|calisan)|sahada|devamsiz|bugun.*calis|puantaj durum|kim gelmedi|yoklama|gelmeyen/.test(n) && !/maliyet|tutar|maas|para/.test(n) ? 12 : 0), run: (n) => A.attendance(n) },
     { id: 'payroll', d: D, s: (n) => W(n, [[/maas|bordro|ucret|net odenecek/, 8], [/toplam|ne kadar/, 3]]), run: (n, r) => A.payroll(n, r) },
     { id: 'labor', d: D, s: (n) => (/isci|iscilik|yevmiye|puantaj|calisan|kalfa/.test(n) ? W(n, [[/isci|iscilik|yevmiye|puantaj|calisan|kalfa/, 5], [/maliyet|tutar|ne kadar|toplam|odeme|gider|para/, 4]]) : 0), run: (n, r) => A.labor(n, r) },
-    { id: 'stock', d: D, s: (n) => W(n, [[/stok|kritik|tukenecek|tukeniyor|kaldi|depo|malzeme/, 5], [/kac (torba|ton|adet|m3|kg|metre)|ne kadar kaldi/, 4]]) + (findMats(n).length && /kac|ne kadar|kalan|var\b/.test(n) && !/harca|maliyet/.test(n) ? 8 : 0), run: (n) => A.stock(n) },
+    { id: 'stock', d: D, s: (n) => W(n, [[/stok|stog|kritik|tukenecek|tukeniyor|kaldi|depo|malzeme/, 5], [/kac (torba|ton|adet|m3|kg|metre)|ne kadar kaldi/, 4]]) + (findMats(n).length && /kac|ne kadar|kalan|var\b/.test(n) && !/harca|maliyet/.test(n) ? 8 : 0), run: (n) => A.stock(n) },
     { id: 'debt', d: D, s: (n) => W(n, [[/borc|odeyecegiz|odenecek|vadesi|gecikmis odeme|kime|cari/, 7]]), run: () => A.debt() },
     { id: 'recv', d: D, s: (n) => W(n, [[/alacak|tahsilat|taksit|musteri.*(gecik|borc)|tahsil/, 7]]), run: () => A.recv() },
     { id: 'sales', d: D, s: (n) => W(n, [[/satis|satildi|daire|musait|rezerve|ciro/, 6]]), run: () => A.sales() },
@@ -354,32 +659,68 @@
     { id: 'safety', d: D, s: (n) => W(n, [[/isg|guvenlik|kusur|eksik kart|kaza|baret|kalite|punch/, 7]]), run: () => A.safety() },
     { id: 'weather', d: D, s: (n) => W(n, [[/hava|yagmur|yagis|durdu|durma|is durma/, 6]]), run: (n, r) => A.weather(n, r) },
     { id: 'diary', d: D, s: (n) => W(n, [[/defter|yapilan is|bugun ne yap|dun ne yap/, 6]]), run: (n) => A.diary(n) },
-    { id: 'expense', d: D, s: (n) => W(n, [[/harcama|gider|masraf|harcad|nereye/, 5], [/maliyet|demir|beton|nakliye|harc\b|ince|kaba/, 3], [/toplam|ne kadar/, 2]]), run: (n, r) => A.expense(n, r) },
+    { id: 'expense', d: D, s: (n) => W(n, [[/harcama|gider|masraf|harcad|nereye/, 5], [/maliyet|demir|beton|nakliye|harc\b|ince|kaba/, 3], [/toplam|ne kadar/, 2], [/(hangi|en cok|en fazla).{0,25}(firma|tedarikci|taseron)|firmaya|firmalara|kime.{0,20}(odedik|odeme yaptik|verdik)/, 12]]), run: (n, r) => A.expense(n, r) },
     { id: 'summary', d: D, s: (n) => W(n, [[/ozet|durum|genel|nasil|rapor|ne var/, 4]]), run: () => A.summary() },
   ];
 
-  function answer(q, ctx) {
-    const orig = String(q || ''), raw = orig.replace(/²/g, '2').replace(/³/g, '3').replace(/(\d),(\d)/g, '$1.$2'), n = N(raw), r = parseRange(n), proj = findProj(n), out = (a, id) => Object.assign({ intent: id, range: r }, a);
-    const needsData = !SS.D.projects.length;
+  const HARD = ['calc', 'cmd', 'todoadd', 'nlexp', 'nlstock', 'nlatt'];
+  /* "borç ve alacak durumu" gibi birden çok konulu sorular: her parçanın en iyi niyeti farklıysa cevaplar birleştirilir */
+  function multiAnswer(n, raw, orig, proj) {
+    const parts = n.split(/ (?:ve|ile|bir de|ayrica|hem) /).map((x) => x.trim()).filter(Boolean); if (parts.length < 2 || parts.length > 3) return null;
+    const picks = parts.map((p) => INTENTS.filter((it) => it.d && !HARD.includes(it.id)).map((it) => ({ it, s: it.s(p, p, p) })).sort((a, b) => b.s - a.s)[0]);
+    if (picks.some((x) => !x || x.s < 5) || new Set(picks.map((x) => x.it.id)).size !== picks.length) return null;
+    const r = parseRange(n), res = picks.map((x) => scoped(proj && proj.id, () => x.it.run(n, r, raw, orig))).filter(Boolean);
+    return { html: res.map((a) => a.html).join('<hr class="ai-sep">'), links: uniqBy(res.flatMap((a) => a.links || []), 'label').slice(0, 4), actions: uniqBy(res.flatMap((a) => a.actions || []), 'label').slice(0, 4), chips: res[res.length - 1].chips || [] };
+  }
+  function core(n, raw, orig, ctx) {
+    const r = parseRange(n), proj = findProj(n), out = (a, id, extra) => Object.assign({ intent: id, range: r }, extra || {}, a);
+    const needsData = !SS.D.projects.length, words = n.split(' ').length;
     const rev = /kac (metre|m\b|cubuk|boy|adet)/.test(n) && /demir|donati|cubuk/.test(n) ? A.rebarRev(n) : null; if (rev) return out(rev, 'calc');
-    /* varlık odaklı kısa sorular (firma / personel adı) */
-    const ent = !/^(merhaba|selam)/.test(n) && n.split(' ').length <= 10 ? (findFirm(n) || findWorker(n)) : null;
-    const scored = INTENTS.map((it) => ({ it, s: it.s(n, raw) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
-    const kb = T.searchKb(raw), kbS = kb.score || 0, info = /\b(nedir|ne demek|nasil|neden|nelerdir|ne ise yarar|hangisi|nelere dikkat|ne zaman kirilir)\b/.test(n) && !/\b(bugun|bu ay|bizim|bizde|bizim|stoklar|harcadik|kalan)\b/.test(n);
-    if (ent && !(scored[0] && scored[0].s >= 20)) { if (needsData) return out(noProject(), 'noproj'); return out(findFirm(n) && ent === findFirm(n) ? A.firm(n, r, ent) : A.worker(n, r, ent), 'entity'); }
-    const top = scored[0];
-    if (info && kbS >= 4 && !(top && (['calc', 'todoadd', 'cmd'].includes(top.it.id) || top.s >= 14))) return out(A.kb(kb), 'kb');
+    const scored = INTENTS.map((it) => ({ it, s: it.s(n, raw, orig) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s), top = scored[0];
+    const kb = T.searchKb(raw), kbS = kb.score || 0, info = /\b(nedir|ne demek|nasil|neden|nelerdir|ne ise yarar|hangisi|nelere dikkat|ne zaman|kac cm|kac gun|kac saat|zorunlu mu|gerekir mi)\b/.test(n) && !/\b(bugun|bu ay|bizim|bizde|stoklar|harcadik|kalan|santiyemiz)\b/.test(n);
+    /* devam sorusu: "peki geçen ay?", "ya Hendek'te?" → önceki konuyu yeni dönem/şantiyeyle tekrarla */
+    if (ctx && (ctx.intent || ctx.ent) && words <= 6 && (r || proj) && (/^(peki|ya|bir de|ayni|o zaman|onceki|bu sefer|simdi)\b/.test(n) || !top || top.s < 6)) {
+      if (ctx.ent) { const w = SS.D.workers.find((x) => x.id === ctx.ent), f = SS.D.firms.find((x) => x.id === ctx.ent); if (w) return out(A.worker(n, r, w), 'entity', { ent: w.id }); if (f) return out(A.firm(n, r, f), 'entity', { ent: f.id }); }
+      const it = INTENTS.find((x) => x.id === ctx.intent);
+      if (it && !HARD.includes(it.id) && !(it.d && needsData)) { const a = scoped(proj && proj.id, () => it.run(ctx.n || n, r || ctx.range, raw, orig)); if (a) return out(a, it.id, { range: r || ctx.range }); }
+    }
+    /* varlık odaklı kısa sorular (firma / personel adı) — bilgi sorularında değil ("kalıp ne zaman sökülür?") */
+    const ent = !info && !/^(merhaba|selam)/.test(n) && words <= 10 ? (findFirm(n) || findWorker(n)) : null;
+    if (ent && !(top && top.s >= 20)) { if (needsData) return out(noProject(), 'noproj'); const isF = SS.D.firms.includes(ent);
+      /* "Ahmet bugün geldi mi?" → o kişinin puantaj durumu */
+      if (!isF && /\b(geldi|gelmedi|calisti|calisiyor|izinli|burada|sahada)\b/.test(n)) { const d = /\bdun/.test(n) ? U.addDays(U.today(), -1) : U.today(), c = C.attOf(d, ent.id); return out({ html: `<b>${esc(ent.name)}</b> — ${d === U.today() ? 'bugün' : 'dün'}: ${c ? `<b>${SS.C.att[c].label}</b> olarak işaretli.` : '<span class="wrn">puantajı henüz işaretlenmemiş.</span>'}`, actions: c ? [] : [act('Puantaj al', 'wf.today', {}, 'users')], links: [L('Puantaj', 'workforce')] }, 'entity', { ent: ent.id }); } return out(isF ? A.firm(n, r, ent) : A.worker(n, r, ent), 'entity', { ent: ent.id }); }
+    if (info && kbS >= 4 && !(top && (HARD.includes(top.it.id) || top.s >= 14))) return out(A.kb(kb), 'kb', { score: kbS + 4 });
     if (!top || top.s < 3) {
-      if (kbS >= 2) return out(A.kb(kb), 'kb');
-      if (ctx && ctx.intent && (r || proj)) { const it = INTENTS.find((x) => x.id === ctx.intent); if (it) return out(scoped(proj && proj.id, () => it.run(ctx.n || n, r || ctx.range, raw, orig)), ctx.intent); }
+      if (kbS >= 2) return out(A.kb(kb), 'kb', { score: kbS });
       const e = !needsData && A.entity(n); if (e) return out(e, 'entity');
       return out(A.unknown(raw, n), 'unknown');
     }
-    if (kbS >= 5 && top.s < 14 && !['calc', 'cmd', 'todoadd'].includes(top.it.id)) return out(A.kb(kb), 'kb');
+    if (kbS >= 5 && top.s < 14 && !HARD.includes(top.it.id)) return out(A.kb(kb), 'kb', { score: kbS + 2 });
     if (top.it.d && needsData) return out(noProject(), 'noproj');
-    return out(scoped(proj && proj.id, () => top.it.run(n, r, raw, orig)), top.it.id);
+    if (!HARD.includes(top.it.id) && top.s < 18) { const mu = multiAnswer(n, raw, orig, proj); if (mu) return out(mu, 'multi'); }
+    const res = scoped(proj && proj.id, () => top.it.run(n, r, raw, orig));
+    return res ? out(res, top.it.id, { score: top.s }) : out(A.unknown(raw, n), 'unknown');
+  }
+  function answer(q, ctx) {
+    const orig = String(q || '').trim();
+    const raw = orig.replace(/²/g, '2').replace(/³/g, '3').replace(/₺\s*(\d[\d.,]*)/g, '$1 tl').replace(/(\d[\d.,]*)\s*₺/g, '$1 tl').replace(/(\d),(\d)/g, '$1.$2');
+    const n = wordNums(N(raw)), res = core(n, raw, orig, ctx);
+    /* yazım hatalarını düzeltilmiş hâliyle de dene; düzeltme daha iyi anlaşılıyorsa onu kullan */
+    const fx = fixTypos(n); if (!fx.changes.length) return res;
+    const fn = wordNums(fx.n), r2 = core(fn, fn, fn + (/\?/.test(orig) ? ' ?' : ''), ctx), weak = res.intent === 'unknown' || (res.score != null && res.score < 6);
+    const better = r2.intent !== 'unknown' && (weak ? res.intent === 'unknown' || (r2.score || 99) > (res.score || 0) || (fx.entityHit && (r2.score || 99) >= (res.score || 0)) : r2.score != null && res.score != null && (r2.score > res.score + 3 || (fx.entityHit && r2.score >= res.score)));
+    if (!better) return res.intent === 'unknown' && r2.intent === 'unknown' ? r2 : res;
+    r2.html = `<span class="sub">${fx.changes.slice(0, 4).map(([x, y]) => `“${esc(x)}” → “${esc(y)}”`).join(', ')} olarak anladım.</span><br>${r2.html}`;
+    r2.fixed = fn;
+    return r2;
   }
   SS.ai = { answer, calcFromText };
+  /* Hafta sonuna doğru (cuma/cumartesi) haftalık raporu hatırlat; rapor bu hafta hazırlandıysa susar */
+  const weekKey = () => U.addDays(U.today(), -((U.dow(U.today()) + 6) % 7));
+  C.alertHooks.push((out, today) => {
+    const d = U.dow(today); if ((d !== 5 && d !== 6) || SS.cfg.lastWeekly === weekKey() || !C.projects().some((p) => p.status === 'active')) return;
+    out.push({ mod: 'ai', level: 'info', icon: 'send', title: 'Haftalık raporu paylaşın', text: 'Şantiye AI son 7 günün raporunu WhatsApp’a hazır hâle getirir', route: 'ai/q/' + encodeURIComponent('Haftalık rapor hazırla') });
+  });
 
   const TOPICS = [
     { g: 'Günlük', q: ['Bugün ne yapmalıyım?', 'Genel durum özeti ver', 'Bugün sahada kaç kişi var?', 'Açık görevlerim neler?'] },
@@ -388,7 +729,9 @@
     { g: 'Saha', q: ['Şantiye takvime göre nasıl gidiyor?', 'İSG durumu nasıl?', 'Bekleyen beton numuneleri', 'Bakım zamanı gelen makineler', 'Yarın hava nasıl, beton dökülür mü?', 'Son 15 günlük toplam işçilik maliyetimiz nedir?'] },
     { g: 'Hesaplama', q: ['12x8 m 20 cm döşeme kaç m³ beton?', 'Ø16 demirden 500 metre kaç kg?', '120 m² 13,5\'luk tuğla duvar kaç adet?', '400 m² iki kat boya kaç litre?', '30x20 m 3 m derinlik hafriyat kaç sefer?', 'KDV hariç 85000 TL'] },
     { g: 'Bilgi', q: ['Beton kürü nasıl yapılır?', 'C25/30 ne demek?', 'İş kazası nasıl bildirilir?', 'Hangi KKD zorunlu?', 'Hakediş kesintileri nelerdir?'] },
-    { g: 'Komut', q: ['Harcama ekle', 'Puantaj al', 'Yarın için görev ekle: iskele kontrolü', 'Beton dökümü ekle'] },
+    { g: 'Yazarak kayıt (onaylayınca işlenir)', q: ['Bugün 50 torba çimento geldi', 'Nakliyeye 12.000 TL ödedim', 'Herkes bugün tam gün çalıştı', '20 torba çimento kullandık', 'Yarın için görev ekle: iskele kontrolü'] },
+    { g: 'Analiz', q: ['Haftalık rapor hazırla', 'Şantiyeleri karşılaştır', 'Mükerrer kayıt var mı?', 'Çimento fiyatı arttı mı?', 'Hakediş durumu', 'Bu ay kaç m³ beton döktük?', 'En çok devamsızlık yapan kim?', 'Bu ay kim ne kadar avans aldı?', 'Borç ve alacak durumu'] },
+    { g: 'Komut', q: ['Harcama ekle', 'Puantaj al', 'Beton dökümü ekle', 'Avans ver'] },
   ];
 
   /* ---------- sohbet durumu ve kalıcılık ---------- */
@@ -401,14 +744,16 @@
 
   const welcome = () => {
     const nm = esc(SS.cfg.user || 'Şef'); const has = SS.D.projects.length;
-    return { id: newId(), me: false, html: has ? `Merhaba <b>${nm}</b>! Ben Şantiye AI. Harcamalarınızı, stoklarınızı, puantajınızı, borç-alacağınızı, satışlarınızı, beton numunelerinizi ve ilerlemenizi <b>uygulamadaki gerçek verilerle</b> analiz ederim; ayrıca metraj hesabı yapar, saha sorularınızı yanıtlarım. Önerilerden birini seçin veya yazın; mikrofon düğmesiyle sesli de sorabilirsiniz.` : `Merhaba <b>${nm}</b>, tanıştığımıza memnun oldum! Ben Şantiye AI. Şantiyenizi ekleyip veri girmeye başladığınızda harcama, stok, puantaj ve borç-alacak durumunuzu gerçek rakamlarla yorumlarım. Şimdilik hesap ve saha bilgisi sorularını hemen yanıtlayabilirim.`, links: [], actions: has ? [] : [act('İlk şantiyemi ekle', 'proj.new', {}, 'building')], chips: has ? null : ['12x8 m 20 cm döşeme kaç m³ beton?', 'Beton kürü nasıl yapılır?', 'Hangi KKD zorunlu?'] };
+    return { id: newId(), me: false, html: has ? `Merhaba <b>${nm}</b>! Ben Şantiye AI. Harcamalarınızı, stoklarınızı, puantajınızı, borç-alacağınızı, satışlarınızı, beton numunelerinizi ve ilerlemenizi <b>uygulamadaki gerçek verilerle</b> analiz ederim; ayrıca metraj hesabı yapar, saha sorularınızı yanıtlarım. “50 torba çimento geldi” gibi yazarak da kayıt girebilirsiniz — onaylamadan hiçbir şey kaydetmem. Mikrofon düğmesiyle sesli de konuşabilirsiniz.` : `Merhaba <b>${nm}</b>, tanıştığımıza memnun oldum! Ben Şantiye AI. Şantiyenizi ekleyip veri girmeye başladığınızda harcama, stok, puantaj ve borç-alacak durumunuzu gerçek rakamlarla yorumlarım. Şimdilik hesap ve saha bilgisi sorularını hemen yanıtlayabilirim.`, links: [], actions: has ? [] : [act('İlk şantiyemi ekle', 'proj.new', {}, 'building')], chips: has ? null : ['12x8 m 20 cm döşeme kaç m³ beton?', 'Beton kürü nasıl yapılır?', 'Hangi KKD zorunlu?'] };
   };
 
   /* ---------- işleme ve çizim ---------- */
-  const btn = (a) => `<button class="btn sm soft" data-action="ai.act" data-act="${esc(a.action)}" ${Object.entries(a.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${I(a.icon || 'plus')}${esc(a.label)}</button>`;
+  /* Kayıt öneren düğmeler: işlendiyse (sayfa yenilense bile) pasif gösterilir → çift kayıt olmaz */
+  const SAVE_ACTS = ['ai.saveExp', 'ai.payExp', 'ai.saveMove', 'ai.saveAtt', 'ai.addTodo'];
+  const btn = (a, done) => `<button class="btn sm soft" data-action="ai.act" data-act="${esc(a.action)}" ${Object.entries(a.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}${done && SAVE_ACTS.includes(a.action) ? ' disabled data-done="1"' : ''}>${I(a.icon || 'plus')}${esc(a.label)}</button>`;
   const lnk = (l) => `<a class="btn sm" href="#/${l.route}">${I('chevR')}${esc(l.label)}</a>`;
   const msgHtml = (m, fresh) => m.me ? `<div class="msg me ${fresh ? 'new' : ''}"><div class="bub">${esc(m.text)}</div></div>`
-    : `<div class="msg bot ${fresh ? 'new' : ''}"><span class="av kpi-ic">${I('sparkles')}</span><div class="bub">${m.html}${(m.actions || []).length || (m.links || []).length ? `<div class="ai-links">${(m.actions || []).map(btn).join('')}${(m.links || []).map(lnk).join('')}</div>` : ''}<div class="ai-tools"><button data-action="ai.copy" data-mid="${m.id}" title="Kopyala" aria-label="Kopyala">${I('copy')}</button><button data-action="ai.share" data-mid="${m.id}" title="Paylaş" aria-label="Paylaş">${I('send')}</button></div></div></div>`;
+    : `<div class="msg bot ${fresh ? 'new' : ''}"><span class="av kpi-ic">${I('sparkles')}</span><div class="bub">${m.html}${(m.actions || []).length || (m.links || []).length || m.share ? `<div class="ai-links">${m.share ? `<button class="btn sm primary" data-action="ai.share" data-mid="${m.id}">${I('send')}Paylaş (WhatsApp)</button><button class="btn sm" data-action="ai.copy" data-mid="${m.id}">${I('copy')}Kopyala</button>` : ''}${(m.actions || []).map((a) => btn(a, m.done)).join('')}${(m.links || []).map(lnk).join('')}</div>` : ''}${m.done ? `<div class="sub" style="margin-top:6px">${I('check')} ${esc(m.done)}</div>` : ''}<div class="ai-tools"><button data-action="ai.copy" data-mid="${m.id}" title="Kopyala" aria-label="Kopyala">${I('copy')}</button><button data-action="ai.share" data-mid="${m.id}" title="Paylaş" aria-label="Paylaş">${I('send')}</button></div></div></div>`;
   const typingHtml = `<div class="msg bot" id="aiTyping"><span class="av kpi-ic">${I('sparkles')}</span><div class="bub"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   const scrollEl = () => document.getElementById('chatScroll');
   const scrollDown = () => requestAnimationFrame(() => { const el = scrollEl(); if (el) el.scrollTop = el.scrollHeight; });
@@ -427,7 +772,7 @@
       try {
         await delay(260 + Math.min(340, text.length * 6));
         let a; try { a = answer(text, s.ctx); } catch (e) { console.error(e); a = { html: 'Bu analiz sırasında bir hata oluştu, tekrar dener misiniz? <span class="sub">(' + esc(e.message) + ')</span>', intent: 'error' }; }
-        s.ctx = { intent: a.intent, n: N(text), range: a.range };
+        if (!['unknown', 'error', 'multi'].includes(a.intent)) s.ctx = { intent: a.intent, n: a.fixed || N(text), range: a.range, ent: a.ent };
         s.pending = Math.max(0, s.pending - 1);
         pushMsg(Object.assign({ me: false }, a)); setChips(a.chips); SS.sound.pop();
       } catch (e) { console.error(e); s.pending = 0; setTyping(false); }
@@ -435,7 +780,7 @@
   }
   SS.ai.send = send;
 
-  const htmlToText = (h) => { const d = document.createElement('div'); d.innerHTML = String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(tr|li|p|div)>/gi, '\n').replace(/<\/t[dh]>/gi, '  '); return d.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
+  const htmlToText = (h) => { const d = document.createElement('div'); d.innerHTML = String(h).replace(/<li>/gi, '• ').replace(/<hr[^>]*>/gi, '\n———\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(tr|li|p|div)>/gi, '\n').replace(/<\/t[dh]>/gi, '  '); return d.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
   const getMsg = (id) => S().msgs.find((m) => m.id === id);
   SS.actions['ai.ask'] = (el) => { send(el.dataset.q); const f = document.querySelector('[data-ai-form] input'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); };
   SS.actions['ai.act'] = (el) => { const a = el.dataset.act, fn = SS.actions[a]; if (!fn) return; if (ui.NEEDS_PROJECT.has(a) && !SS.D.projects.length) { ui.toast('Önce ilk şantiyenizi ekleyin', 'info'); return SS.actions['proj.new'](); } fn(el); };
@@ -446,7 +791,34 @@
   SS.actions['ai.topics'] = () => ui.sheet({ title: 'Neler sorabilirim?', noFocus: true, body: `<div class="topics">${TOPICS.map((t) => `<div><h4>${t.g}</h4><div class="chips">${t.q.map((q) => `<button class="chip" data-action="ai.ask" data-q="${esc(q)}" data-sheet-close>${esc(q)}</button>`).join('')}</div></div>`).join('')}</div>` });
   SS.actions['ai.addTodo'] = (el) => {
     if (el.dataset.done) return; const p = C.active() !== 'all' ? C.active() : (SS.D.projects[0] || {}).id || '';
-    SS.store.add('todos', { projectId: p, title: el.dataset.title, due: el.dataset.due || '', priority: 'Orta', status: 'Açık', created: U.today(), note: '', assignee: '' }, 'k'); el.dataset.done = '1'; el.disabled = true; el.innerHTML = I('check') + 'Eklendi'; ui.toast('Görev eklendi'); ui.refreshBadges();
+    SS.store.add('todos', { projectId: p, title: el.dataset.title, due: el.dataset.due || '', priority: 'Orta', status: 'Açık', created: U.today(), note: '', assignee: '' }, 'k'); doneBtn(el, 'Eklendi'); ui.toast('Görev eklendi');
+  };
+  /* Şantiye AI'nın önerdiği kayıtları onaylanınca işler (düğme bir kez çalışır) */
+  const doneBtn = (el, t = 'Kaydedildi') => { el.dataset.done = '1'; el.disabled = true; el.innerHTML = I('check') + t;
+    const mb = el.closest('.bub'), mid = mb && mb.querySelector('.ai-tools [data-mid]'), msg = mid && getMsg(mid.dataset.mid); if (msg) { msg.done = `${t} · ${new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; persist(S()); } const box = el.closest('.ai-links'); if (box) box.querySelectorAll('[data-act="ai.saveExp"],[data-act="ai.payExp"],[data-act="ai.saveMove"],[data-act="ai.saveAtt"]').forEach((b) => { if (b !== el) b.disabled = true; }); ui.refreshBadges(); };
+  const parseJ = (el) => { try { return JSON.parse(el.dataset.json || 'null'); } catch (e) { return null; } };
+  SS.actions['ai.saveExp'] = (el) => {
+    const r = parseJ(el); if (el.dataset.done || !r) return; if (!SS.store.find('projects', r.projectId)) return ui.toast('Şantiye bulunamadı; formdan seçin', 'bad');
+    const d = { projectId: r.projectId, date: r.date, category: r.category, amount: r.amount, desc: r.desc, firmId: r.firmId || '', status: r.status, source: 'ai' };
+    if (r.status === 'Ödendi') d.paidDate = r.date; else { d.dueDate = r.dueDate || U.addDays(r.date, 30); d.paidDate = ''; }
+    SS.store.add('expenses', d, 'e'); doneBtn(el); ui.toast(`Harcama kaydedildi · ${U.money(r.amount)}`);
+  };
+  SS.actions['ai.payExp'] = (el) => { const e = SS.store.find('expenses', el.dataset.id); if (el.dataset.done || !e) return; SS.store.upd('expenses', e.id, { status: 'Ödendi', paidDate: U.today() }); doneBtn(el, 'Ödendi işaretlendi'); ui.toast('Borç ödendi olarak işaretlendi'); };
+  SS.actions['ai.saveMove'] = (el) => {
+    const r = parseJ(el); if (el.dataset.done || !r) return; const m = SS.store.find('materials', r.materialId); if (!m) return ui.toast('Malzeme bulunamadı', 'bad');
+    if (r.type === 'cikis' && r.qty > C.stock(m) + 1e-9) return ui.toast(`Stok yetersiz — mevcut ${U.num(C.stock(m), 1)} ${esc(m.unit)}`, 'bad');
+    const d = { materialId: m.id, projectId: m.projectId, type: r.type, qty: r.qty, date: r.date, price: r.price || m.price || 0 };
+    if (r.type === 'giris') Object.assign(d, { waybill: r.waybill || '', firmId: r.firmId || '', area: '' }); else Object.assign(d, { area: r.area || 'Genel', note: r.note || '' });
+    SS.store.add('movements', d, 'm'); if (r.type === 'giris' && r.price > 0) m.price = r.price;
+    if (r.type === 'giris' && r.amount > 0) SS.store.add('expenses', Object.assign({ projectId: m.projectId, date: r.date, category: matCat(m), desc: `${m.name} – ${U.num(r.qty, r.qty % 1 ? 2 : 0)} ${m.unit}${r.waybill ? ' (' + r.waybill + ')' : ''}`, firmId: r.firmId || '', amount: r.amount, status: r.expStatus, source: 'stok' }, r.expStatus === 'Ödendi' ? { paidDate: r.date } : { dueDate: U.addDays(r.date, 30), paidDate: '' }), 'e');
+    SS.store.save(); doneBtn(el); const s = C.stock(m);
+    ui.toast(`${esc(m.name)} ${r.type === 'giris' ? 'girişi' : 'çıkışı'} kaydedildi · stok ${U.num(s, 1)} ${esc(m.unit)}`);
+    if (m.critical > 0 && s <= m.critical) setTimeout(() => ui.toast(`${esc(m.name)} kritik seviyenin altında!`, 'bad'), 700);
+  };
+  SS.actions['ai.saveAtt'] = (el) => {
+    const r = parseJ(el); if (el.dataset.done || !r || !r.map) return; const day = (SS.D.attendance[r.date] = SS.D.attendance[r.date] || {});
+    Object.entries(r.map).forEach(([w, c]) => { if (SS.C.att[c] && SS.D.workers.some((x) => x.id === w)) day[w] = c; });
+    SS.store.save(); doneBtn(el, 'Puantaj işlendi'); ui.toast(`${Object.keys(r.map).length} kişinin puantajı işlendi`);
   };
   SS.actions['ai.mkOrders'] = () => {
     const list = C.scope('materials').map((m) => { const s = C.stock(m), u = C.usage(m); return { m, need: Math.max(0, Math.ceil(u * 14 + (m.critical || 0) - s)), s }; }).filter((x) => x.need > 0 && ((x.m.critical > 0 && x.s <= x.m.critical) || C.daysLeft(x.m) <= 10)); let n = 0;
@@ -478,7 +850,8 @@
           <form class="chat-in" data-ai-form autocomplete="off"><input type="text" name="q" maxlength="500" placeholder="Örn: Bugün ne yapmalıyım? / 12x8 m 20 cm döşeme kaç m³?" autocomplete="off" aria-label="Soru">${SR ? `<button class="btn" type="button" data-action="ai.mic" aria-label="Sesli soru" title="Sesli soru">${I('mic')}</button>` : ''}<button class="btn primary" type="submit" aria-label="Gönder">${I('send')}</button></form></div>
         <div class="ai-side stack"><div class="row between"><h3>Akıllı Öneriler</h3><span class="badge muted">${ins.length}</span></div><div class="ins-list">${ins.length ? ins.slice(0, 9).map((i) => `<div class="card ins-card ${i.level}"><span class="kpi-ic tone-${i.level === 'ok' ? 'ok' : i.level}">${I(i.icon)}</span><div><b>${esc(i.title)}</b><p>${esc(i.text)}</p><a href="#/${i.route}">İlgili modüle git ${I('chevR')}</a></div></div>`).join('') : '<div class="card pad">' + ui.empty('check', 'Her şey yolunda', SS.D.projects.length ? 'Şu an dikkat çeken bir durum yok.' : 'Şantiyenizi ekleyip veri girdikçe önerilerim burada görünür.') + '</div>'}</div></div></div></div>`;
     },
-    mount() { scrollDown(); },
+    /* #/ai/q/<soru> → soruyu doğrudan sorar (panodaki öneriler ve uyarılar buradan bağlanır) */
+    mount(el, a, b) { scrollDown(); if (a === 'q' && b) { history.replaceState(null, '', '#/ai'); ui.current.params = []; setTimeout(() => send(b), 120); } },
   };
   document.addEventListener('submit', (e) => { const f = e.target.closest('[data-ai-form]'); if (!f) return; e.preventDefault(); const i = f.elements.q, v = i.value; i.value = ''; send(v); i.focus(); });
 })();

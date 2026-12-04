@@ -53,7 +53,7 @@
   SS.actions['mach.svc'] = (el) => {
     const m = SS.store.find('machines', el.dataset.id);
     ui.form({
-      title: `Bakım Yapıldı — ${m.name}`, cls: 'small', values: { date: U.today(), cost: 0 },
+      title: `Bakım Yapıldı — ${esc(m.name)}`, cls: 'small', values: { date: U.today(), cost: 0 },
       fields: [{ name: 'date', label: 'Bakım tarihi', type: 'date', required: true }, { type: 'html', html: `<p class="sub">Bakım sayacı <b>${U.num(m.hours)} saat</b> olarak kaydedilir; sonraki bakım ${U.num(m.hours + (m.serviceEvery || 0))} saatte olacak.</p>` }, { name: 'cost', label: 'Bakım maliyeti (₺)', type: 'money', min: 0, hint: 'Girerseniz Genel Giderler\'e işlenir' }, { name: 'note', label: 'Yapılan işlemler' }],
       onSubmit(v) { m.lastService = m.hours; m.nextServiceDate = ''; if (m.status === 'Bakımda') m.status = 'Çalışıyor'; if (v.cost > 0) SS.store.add('expenses', { projectId: m.projectId, date: v.date, category: 'Genel Giderler', desc: `Bakım: ${m.name}${v.note ? ' – ' + v.note : ''}`, firmId: '', amount: v.cost, status: 'Ödendi', paidDate: v.date, source: 'makine' }, 'e'); SS.store.save(); ui.rerender(); ui.toast('Bakım kaydedildi, hatırlatıcı sıfırlandı'); },
     });

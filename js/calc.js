@@ -152,6 +152,24 @@
   C.orderOpen = (o) => !['Teslim', 'İptal'].includes(o.status);
   C.todoOpen = (t) => t.status !== 'Bitti';
 
+  /* ---------- veri kalitesi: mükerrer harcama ve olağandışı tutarlar ---------- */
+  C.dupExpenses = (days = 3) => {
+    const ex = C.expenses().slice().sort((a, b) => a.date.localeCompare(b.date)), out = [], seen = new Set();
+    for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) {
+      const a = ex[i], b = ex[j]; if (U.diff(a.date, b.date) > days) break;
+      if (a.projectId === b.projectId && Math.abs(a.amount - b.amount) < 0.5 && (a.firmId || '') === (b.firmId || '') && U.norm(a.desc) === U.norm(b.desc) && !seen.has(b.id)) { seen.add(b.id); out.push([a, b]); }
+    }
+    return out;
+  };
+  C.oddExpenses = () => {
+    const from = U.addDays(U.today(), -180), ex = C.expenses({ from }), by = U.groupBy(ex, (e) => e.category), out = [];
+    Object.values(by).forEach((l) => { if (l.length < 5) return; const s = l.map((e) => e.amount).sort((a, b) => a - b), med = s[Math.floor(s.length / 2)]; l.forEach((e) => { if (e.amount > med * 4 && e.amount > 20000) out.push({ e, med, k: e.amount / med }); }); });
+    return out.sort((a, b) => b.k - a.k);
+  };
+  /* Malzeme alış fiyatı geçmişi (irsaliyeli girişlerden) */
+  C.priceHistory = (m) => SS.D.movements.filter((x) => x.materialId === m.id && x.type === 'giris' && x.price > 0).sort((a, b) => a.date.localeCompare(b.date));
+  C.priceChange = (m) => { const h = C.priceHistory(m); if (h.length < 2) return null; const a = h[h.length - 2], b = h[h.length - 1]; return { from: a, to: b, pct: (b.price / a.price - 1) * 100, first: h[0], firstPct: (b.price / h[0].price - 1) * 100, n: h.length }; };
+
   /* ---------- uyarılar ---------- */
   C.alerts = () => {
     const out = [], today = U.today();
@@ -210,9 +228,12 @@
         const over = (mtd[cat] / al - 1) * 100;
         if (over > 8 && mtd[cat] > 0) push({ level: over > 15 ? 'bad' : 'warn', icon: 'trend', title: `${tag}Bu ay ${cat.toLowerCase()} maliyeti bütçeyi %${Math.round(over)} aştı`, text: `Ay başından beri ${U.money(mtd[cat])} harcandı; aylık bütçe payı ${U.money(al)}.`, route: 'expenses', score: 80 + over / 5 });
       });
-      const spentPct = (C.spent(p.id) / (p.totalBudget || 1)) * 100, prog = C.progress(p), pl = C.planned(p);
-      if (spentPct - prog > 8) push({ level: 'warn', icon: 'wallet', title: `${tag}Harcama ilerlemenin %${Math.round(spentPct - prog)} önünde`, text: `Bütçenin %${Math.round(spentPct)}'i harcandı, fiziksel ilerleme %${Math.round(prog)}.`, route: 'projects/' + p.id, score: 70 });
-      else if (prog - spentPct > 3) push({ level: 'ok', icon: 'check', title: `${tag}Bütçe kontrol altında`, text: `Fiziksel ilerleme %${Math.round(prog)} iken bütçenin %${Math.round(spentPct)}'i kullanıldı.`, route: 'projects/' + p.id, score: 20 });
+      const prog = C.progress(p), pl = C.planned(p);
+      if (p.totalBudget > 0) {   /* bütçesi girilmemiş şantiyede oran anlamsız (eskiden %3.000.000 gibi değerler çıkıyordu) */
+        const spentPct = (C.spent(p.id) / p.totalBudget) * 100;
+        if (spentPct - prog > 8) push({ level: 'warn', icon: 'wallet', title: `${tag}Harcama ilerlemenin %${Math.round(spentPct - prog)} önünde`, text: `Harcanan bütçe oranı %${Math.round(spentPct)}, fiziksel ilerleme %${Math.round(prog)}.`, route: 'projects/' + p.id, score: 70 });
+        else if (prog - spentPct > 3) push({ level: 'ok', icon: 'check', title: `${tag}Bütçe kontrol altında`, text: `Fiziksel ilerleme %${Math.round(prog)}, harcanan bütçe oranı %${Math.round(spentPct)}.`, route: 'projects/' + p.id, score: 20 });
+      }
       if (prog - pl < -5) push({ level: prog - pl < -12 ? 'bad' : 'warn', icon: 'clock', title: `${tag}Takvime göre %${Math.round(pl - prog)} geride`, text: `Planlanan ilerleme %${Math.round(pl)}, gerçekleşen %${Math.round(prog)}.`, route: 'projects/' + p.id, score: 75 });
     });
     C.scope('materials').filter((m) => m.critical > 0).forEach((m) => {
@@ -240,6 +261,9 @@
     if (pendC.length) push({ level: 'warn', icon: 'layers', title: `${pendC.length} beton numune kırımı yaklaştı`, text: pendC.slice(0, 2).map((x) => `${x.c.element} (${x.t.day}. gün)`).join(' · '), route: 'concrete', score: 66 });
     const lateO = C.scope('orders').filter((o) => C.orderOpen(o) && o.needBy && o.needBy < today);
     if (lateO.length) push({ level: 'warn', icon: 'receipt', title: `${lateO.length} sipariş ihtiyaç tarihini geçti`, text: 'Tedarikçileri arayıp teslim tarihini netleştirin.', route: 'orders', score: 64 });
+    const dup = C.dupExpenses();
+    if (dup.length) push({ level: 'warn', icon: 'receipt', title: `${dup.length} olası mükerrer harcama kaydı`, text: dup.slice(0, 2).map(([x]) => `${x.desc} · ${U.money(x.amount)}`).join(' · ') + ' — aynı tutar, firma ve açıklama iki kez girilmiş olabilir.', route: 'expenses', score: 74 });
+    C.scope('materials').forEach((m) => { const pc = C.priceChange(m); if (pc && pc.pct >= 10 && U.diff(pc.to.date, today) <= 30) push({ level: 'info', icon: 'trend', title: `${m.name} alış fiyatı %${Math.round(pc.pct)} arttı`, text: `Son alış ${U.money2(pc.to.price)}/${m.unit} (önceki ${U.money2(pc.from.price)}). Alternatif tedarikçi teklifi almayı düşünün.`, route: 'stock', score: 45 }); });
     const lv = { bad: 0, warn: 1, info: 2, ok: 3 };
     return out.sort((x, y) => lv[x.level] - lv[y.level] || (y.score || 0) - (x.score || 0));
   };

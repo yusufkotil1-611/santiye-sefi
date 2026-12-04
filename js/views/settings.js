@@ -4,6 +4,7 @@
 
   SS.views.settings = {
     title: 'Ayarlar & Yedek',
+    mount(el) { if (SS.history) SS.history.panel(el.querySelector('#histBox')); },
     render() {
       const c = SS.cfg, n = SS.store.COLLS.reduce((t, k) => t + SS.D[k].length, 0), cloud = !!(SS.cloud && SS.cloud.enabled);
       const f = (label, key, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input class="input" type="${type}" data-cfg="${key}" value="${esc(c[key])}" ${extra}></div>`;
@@ -21,9 +22,11 @@
           <div class="row wrap"><button class="btn" data-action="wx.refresh">${I('refresh')}Şimdi güncelle</button>${c.wxOn ? `<button class="btn danger-ghost" data-action="wx.off">${I('trash')}Kapat ve önbelleği temizle</button>` : ''}</div></div>
         <div class="card pad stack"><h3>Yedekleme</h3><p class="muted">${cloud ? `Verileriniz firmanızın bulutunda saklanır ve cihazlarınızla eşitlenir (${U.num(n)} kayıt). Yine de dışa aktarmak için yedek indirebilirsiniz.` : `Tüm kayıtlar bu cihazın tarayıcısında saklanır (${U.num(n)} kayıt). Düzenli olarak yedek alın; yedeği başka cihaza yükleyebilirsiniz.`}</p>${c.lastBackup ? `<p class="sub">Son yedek: ${U.fmtDate(c.lastBackup)}</p>` : cloud ? '' : '<p class="sub wrn">Henüz yedek almadınız.</p>'}
           <div class="row wrap"><button class="btn primary" data-action="set.backup">${I('download')}Yedek indir (.json)</button><button class="btn" data-action="set.restore">${I('upload')}Yedekten geri yükle</button></div></div>
-        <div class="card pad stack"><h3>Veri Yönetimi</h3>${cloud ? '<p class="muted">Bulut kipinde veriler firmadaki herkesle ortaktır; bu yüzden "tüm verileri sil" kapalıdır. Bu cihazdaki yerel kopyayı temizlemek için Hesap & Lisans ekranından çıkış yapın.</p>' : '<p class="muted">Tüm kayıtları silip sıfırdan başlamak için kullanın. Bu işlem geri alınamaz; önce yedek alın.</p>'}
+        <div class="card pad stack"><div class="row between"><h3>Sürüm Geçmişi</h3><button class="btn sm" data-action="hist.snap">${I('download')}Şimdi kaydet</button></div><p class="muted">Kayıtlarınızın kopyası birkaç saatte bir bu cihazda otomatik saklanır. Yanlışlıkla silinen ya da bozulan bir şey olursa önceki bir ana dönebilirsiniz. Fotoğraf ve belgeler kendi deposunda durur.</p><div id="histBox"><p class="sub">Yükleniyor…</p></div></div>
+        <div class="card pad stack"><h3>Veri Yönetimi</h3>${cloud ? '<p class="muted">Bulut kipinde veriler firmadaki herkesle ortaktır; bu yüzden "tüm verileri sil" kapalıdır. Bu cihazdaki yerel kopyayı temizlemek için Hesap & Lisans ekranından çıkış yapın.</p>' : '<p class="muted">Tüm kayıtları silip sıfırdan başlamak için kullanın. Kayıtlar silinmeden önce sürüm geçmişine kaydedilir; fotoğraf ve belgeler ise kalıcı olarak silinir, önce yedek alın.</p>'}
           <div class="row wrap">${SS.store.hasDemo() ? `<button class="btn" data-action="set.cleandemo">${I('trash')}Eski örnek verileri kaldır</button>` : ''}${cloud ? `<a class="btn" href="#/account">${I('users')}Hesap & Lisans</a>` : `<button class="btn danger-ghost" data-action="set.wipe">${I('trash')}Tüm verileri sil</button>`}</div></div>
       </div>
+      ${SS.pwa && SS.pwa.can() ? `<div class="card pad row between wrap"><div><b>Uygulama olarak yükleyin</b><p class="muted">Ana ekrandan tek dokunuşla açılır, tam ekran ve internetsiz çalışır.</p></div><button class="btn primary" data-action="pwa.install">${I('download')}Yükle</button></div>` : ''}
       <div class="card pad"><div class="row"><span class="logo-sm">${ui.logoSvg()}</span><div><b>Şantiye Şefi</b><p class="muted">${cloud ? 'Sürüm 2.0 · Çevrimdışı çalışır; verileriniz firmanıza ait bulutta saklanır ve cihazlarınızla eşitlenir.' : 'Sürüm 2.0 · Çevrimdışı çalışır, verileriniz cihazınızdan çıkmaz.'}</p></div></div></div></div>`;
     },
   };
@@ -53,6 +56,7 @@
       const j = JSON.parse(await f.text()); if (j.app !== 'santiye-sefi' || !j.data) throw new Error('Geçersiz yedek dosyası');
       const cl = !!(SS.cloud && SS.cloud.enabled);
       if (!(await ui.confirm({ title: 'Yedek geri yüklensin mi?', text: cl ? '<b>Dikkat:</b> yedekte olmayan kayıtlar <b>firmadaki herkesin verisinden de silinir</b>; bulut ve tüm cihazlar yedeğin durumuna döner. Emin değilseniz önce mevcut durumun yedeğini alın.' : 'Mevcut tüm kayıtların yerine yedekteki veriler gelecek.', ok: 'Geri yükle' }))) return;
+      if (SS.history) await SS.history.take('Yedek yüklenmeden önce');
       SS.store.data = j.data; SS.store.ensure(); SS.store.flush(); await SS.blob.restore(j.blobs); location.reload();
     } catch (err) { ui.toast('Yedek okunamadı: ' + err.message, 'bad'); }
   };
@@ -60,6 +64,8 @@
   SS.actions['set.wipe'] = async () => {
     if (SS.cloud && SS.cloud.enabled) { ui.toast('Bulut kipinde tüm verileri silme kapalı (firmadaki herkesi etkiler).', 'bad'); return; }
     if (!(await ui.confirm({ title: 'Tüm veriler silinsin mi?', text: 'Projeler, harcamalar, personel, stok, çizimler dahil <b>tüm kayıtlar kalıcı olarak silinir</b>. Önce yedek almanız önerilir.', ok: 'Her şeyi sil' }))) return;
+    if (SS.history) await SS.history.take('Tüm veriler silinmeden önce');
+    if (SS.undo) SS.undo.drop();
     await SS.blob.clear(); SS.store.fresh(); SS.store.flush(); location.hash = '#/dashboard'; location.reload();
   };
 })();

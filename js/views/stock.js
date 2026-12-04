@@ -64,11 +64,11 @@
 
   /* ---------------- formlar ---------------- */
   function matOpts() { return [['', '— Malzeme seçiniz —'], ...C.scope('materials').map((m) => [m.id, `${m.name} (${m.unit})`])]; }
-  function moveForm(type, presetMat, mv) {
+  function moveForm(type, presetMat, mv, presetQty) {
     const giris = type === 'giris', mats = C.scope('materials');
     if (!mats.length) { ui.toast('Önce bir malzeme tanımlayın', 'bad'); SS.actions['mat.new'](); return; }
     const m0 = mv ? mat(mv.materialId) : mat(presetMat);
-    const values = mv ? Object.assign({}, mv) : { materialId: m0 ? m0.id : '', date: U.today(), price: m0 ? m0.price : 0, area: SS.C.areas[0], alsoExp: false };
+    const values = mv ? Object.assign({}, mv) : { materialId: m0 ? m0.id : '', date: U.today(), price: m0 ? m0.price : 0, area: SS.C.areas[0], alsoExp: false, qty: presetQty > 0 ? presetQty : '' };
     ui.form({
       title: mv ? (giris ? 'Girişi Düzenle' : 'Çıkışı Düzenle') : giris ? 'Malzeme Girişi (İrsaliye)' : 'Malzeme Çıkışı', values,
       fields: [
@@ -98,8 +98,8 @@
       },
     });
   }
-  SS.actions['stock.in'] = (el) => moveForm('giris', el && el.dataset && el.dataset.mid);
-  SS.actions['stock.out'] = (el) => moveForm('cikis', el && el.dataset && el.dataset.mid);
+  SS.actions['stock.in'] = (el) => moveForm('giris', el && el.dataset && el.dataset.mid, null, el && el.dataset && +el.dataset.qty);
+  SS.actions['stock.out'] = (el) => moveForm('cikis', el && el.dataset && el.dataset.mid, null, el && el.dataset && +el.dataset.qty);
   SS.actions['mov.edit'] = (el) => { const x = SS.store.find('movements', el.dataset.id); moveForm(x.type, null, x); };
 
   function matForm(m) {

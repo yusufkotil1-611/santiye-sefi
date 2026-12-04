@@ -42,7 +42,7 @@
       return `${Object.keys(byProj).length > 1 ? `<div class="section-t">${esc(ui.projectName(pid))}</div>` : ''}<div class="bgrid">${Object.entries(blocks).map(([b, bu]) => {
         const floors = U.uniq(bu.map((u) => u.floor)).sort((a, c) => c - a), sold = bu.filter((u) => u.status === 'Satıldı').length;
         return `<div class="card block"><div class="block-h"><h3>${esc(b)} Blok</h3><span class="badge ${sold === bu.length ? 'ok' : 'muted'}">${sold}/${bu.length} satıldı</span></div>
-          <div class="facade">${floors.map((f) => `<div class="floor"><b>${f}.K</b><div class="units">${bu.filter((u) => u.floor === f).sort((x, y) => parseInt(x.no.split('-')[1]) - parseInt(y.no.split('-')[1])).map((u) => `<button class="unit s-${key(u.status)} ${match(u) ? '' : 'dim'}" data-action="unit.open" data-id="${u.id}" aria-label="${esc(u.no)} ${u.status}"><span class="u-no">${esc(u.no)}</span><span class="u-type">${u.type} · ${u.m2}m²</span><span class="u-p">${U.compact(u.status === 'Satıldı' ? u.salePrice : u.listPrice).replace('₺', '')}</span>${overdue(u) ? '<i class="u-od" data-tip="Geciken taksit var"></i>' : ''}</button>`).join('')}</div></div>`).join('')}</div></div>`;
+          <div class="facade">${floors.map((f) => `<div class="floor"><b>${f}.K</b><div class="units">${bu.filter((u) => u.floor === f).sort((x, y) => parseInt(x.no.split('-')[1]) - parseInt(y.no.split('-')[1])).map((u) => `<button class="unit s-${key(u.status)} ${match(u) ? '' : 'dim'}" data-action="unit.open" data-id="${u.id}" aria-label="${esc(u.no)} ${u.status}"><span class="u-no">${esc(u.no)}</span><span class="u-type">${esc(u.type)} · ${u.m2}m²</span><span class="u-p">${U.compact(u.status === 'Satıldı' ? u.salePrice : u.listPrice).replace('₺', '')}</span>${overdue(u) ? '<i class="u-od" data-tip="Geciken taksit var"></i>' : ''}</button>`).join('')}</div></div>`).join('')}</div></div>`;
       }).join('')}</div>`;
     }).join('');
   }
@@ -128,7 +128,7 @@
   function openUnit(id) {
     const u = SS.store.find('units', id); if (!u) return;
     if (drawer && !drawer.closed) { drawer.set(unitHtml(u)); drawer.el.querySelector('h3').textContent = `${u.no} · ${u.type}`; drawer.el.querySelector('.sheet-f').innerHTML = unitFoot(u); drawer.uid = id; return; }
-    drawer = ui.sheet({ title: `${esc(u.no)} · ${u.type}`, side: true, noFocus: true, body: unitHtml(u), footer: unitFoot(u) }); drawer.uid = id;
+    drawer = ui.sheet({ title: `${esc(u.no)} · ${esc(u.type)}`, side: true, noFocus: true, body: unitHtml(u), footer: unitFoot(u) }); drawer.uid = id;
   }
   const refresh = (id) => { ui.rerender(); if (drawer && !drawer.closed && drawer.uid === id) openUnit(id); };
   SS.actions['unit.open'] = (el) => openUnit(el.dataset.id);
@@ -162,7 +162,7 @@
     const u = SS.store.find('units', el.dataset.id), resv = u.status === 'Rezerve';
     const values = { customerId: resv ? u.customerId : '', salePrice: u.salePrice || u.listPrice, saleDate: today(), downPayment: Math.round((u.listPrice * 0.3) / 5000) * 5000, n: 12, period: '1', firstDue: U.addMonths(today(), 1), downPaid: true };
     ui.form({
-      title: `Satış — ${u.no}`, wide: true, values, validate: custValid,
+      title: `Satış — ${esc(u.no)}`, wide: true, values, validate: custValid,
       fields: [...custFields(),
         { name: 'salePrice', label: 'Satış fiyatı (₺)', type: 'money', required: true, min: 1 }, { name: 'saleDate', label: 'Satış tarihi', type: 'date', required: true },
         { name: 'downPayment', label: 'Peşinat (₺)', type: 'money', min: 0 }, { name: 'downPaid', type: 'check', label: 'Peşinat', text: 'Peşinat tahsil edildi' },
@@ -178,22 +178,22 @@
         if (v.downPayment > v.salePrice) { ui.toast('Peşinat satış fiyatından büyük olamaz', 'bad'); return false; }
         const cid = resolveCust(v);
         Object.assign(u, { status: 'Satıldı', customerId: cid, salePrice: v.salePrice, downPayment: v.downPayment || 0, saleDate: v.saleDate, reservedUntil: '', plan: genPlan(v.salePrice, v.downPayment || 0, v.n, v.firstDue, +v.period, v.saleDate, v.downPaid) });
-        SS.store.save(); refresh(u.id); ui.toast(`${u.no} satıldı · ${U.money(v.salePrice)}`);
+        SS.store.save(); refresh(u.id); ui.toast(`${esc(u.no)} satıldı · ${U.money(v.salePrice)}`);
       },
     });
   };
   SS.actions['unit.reserve'] = (el) => {
     const u = SS.store.find('units', el.dataset.id);
     ui.form({
-      title: `Rezerve — ${u.no}`, values: { reservedUntil: U.addDays(today(), 7) }, validate: custValid, onInput: custToggle,
+      title: `Rezerve — ${esc(u.no)}`, values: { reservedUntil: U.addDays(today(), 7) }, validate: custValid, onInput: custToggle,
       fields: [...custFields(), { name: 'reservedUntil', label: 'Rezerve bitiş tarihi', type: 'date', required: true }, { name: 'note', label: 'Not', placeholder: 'ör. kapora alındı' }],
-      onSubmit(v) { Object.assign(u, { status: 'Rezerve', customerId: resolveCust(v), reservedUntil: v.reservedUntil, note: v.note }); SS.store.save(); refresh(u.id); ui.toast(`${u.no} rezerve edildi`); },
+      onSubmit(v) { Object.assign(u, { status: 'Rezerve', customerId: resolveCust(v), reservedUntil: v.reservedUntil, note: v.note }); SS.store.save(); refresh(u.id); ui.toast(`${esc(u.no)} rezerve edildi`); },
     });
   };
   SS.actions['unit.edit'] = (el) => {
     const u = SS.store.find('units', el.dataset.id);
     ui.form({
-      title: `Daire Bilgileri — ${u.no}`, values: u, cls: 'small',
+      title: `Daire Bilgileri — ${esc(u.no)}`, values: u, cls: 'small',
       fields: [{ name: 'no', label: 'Daire no', required: true, half: true }, { name: 'type', label: 'Tip', half: true, placeholder: '3+1' }, { name: 'm2', label: 'Brüt alan (m²)', type: 'number', min: 1 }, { name: 'listPrice', label: 'Liste fiyatı (₺)', type: 'money', min: 0 }, { name: 'floor', label: 'Kat', type: 'number', step: 1 }],
       danger: { label: 'Daireyi sil', onClick: async (a) => { if (u.status === 'Satıldı') { ui.toast('Satılmış daire silinemez; önce satışı iptal edin', 'bad'); return; } if (await ui.confirm({ title: 'Daire silinsin mi?', text: esc(u.no) })) { SS.store.del('units', u.id); a.close(); if (drawer) drawer.close(); ui.rerender(); } } },
       onSubmit(v) { Object.assign(u, { no: v.no, type: v.type, m2: v.m2, listPrice: v.listPrice, floor: v.floor }); SS.store.save(); refresh(u.id); ui.toast('Daire güncellendi'); },
@@ -231,6 +231,6 @@
     if (ev.target.closest('a,button') && ev.target.closest('a,button') !== el) return;
     const c = cust(el.dataset.id), my = SS.D.units.filter((u) => u.customerId === c.id), t = today();
     ui.sheet({ title: esc(c.name), side: true, noFocus: true, body: `<div class="cust-card">${ui.avatar(c.name, c.name.length)}<div class="grow"><b>${esc(c.name)}</b><div class="sub">${esc(c.phone || '—')}${c.email ? ' · ' + esc(c.email) : ''}</div></div></div>
-      ${my.length ? my.map((u) => { const plan = u.plan || [], paid = U.sum(plan.filter((p) => p.paid), (p) => p.amount), od = plan.filter((p) => !p.paid && p.due < t); return `<div class="card pad" style="margin-top:12px;box-shadow:none"><div class="row between"><b>${esc(u.no)} · ${u.type}</b><span class="badge ${u.status === 'Satıldı' ? 'ok' : 'warn'}">${u.status}</span></div>${u.status === 'Satıldı' ? `<div class="sub" style="margin:6px 0">Satış ${U.money(u.salePrice)} · tahsil ${U.money(paid)}${od.length ? ` · <b class="neg">${od.length} taksit gecikmiş</b>` : ''}</div>${ui.bar((paid / (u.salePrice || 1)) * 100, 'ok')}` : ''}<button class="btn sm" style="margin-top:10px" data-action="unit.open" data-id="${u.id}" data-sheet-close>${I('eye')}Daireyi aç</button></div>`; }).join('') : '<p class="muted" style="margin-top:14px">Bu müşteriye bağlı daire kaydı yok.</p>'}` });
+      ${my.length ? my.map((u) => { const plan = u.plan || [], paid = U.sum(plan.filter((p) => p.paid), (p) => p.amount), od = plan.filter((p) => !p.paid && p.due < t); return `<div class="card pad" style="margin-top:12px;box-shadow:none"><div class="row between"><b>${esc(u.no)} · ${esc(u.type)}</b><span class="badge ${u.status === 'Satıldı' ? 'ok' : 'warn'}">${u.status}</span></div>${u.status === 'Satıldı' ? `<div class="sub" style="margin:6px 0">Satış ${U.money(u.salePrice)} · tahsil ${U.money(paid)}${od.length ? ` · <b class="neg">${od.length} taksit gecikmiş</b>` : ''}</div>${ui.bar((paid / (u.salePrice || 1)) * 100, 'ok')}` : ''}<button class="btn sm" style="margin-top:10px" data-action="unit.open" data-id="${u.id}" data-sheet-close>${I('eye')}Daireyi aç</button></div>`; }).join('') : '<p class="muted" style="margin-top:14px">Bu müşteriye bağlı daire kaydı yok.</p>'}` });
   };
 })();

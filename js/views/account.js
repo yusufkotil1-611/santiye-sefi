@@ -289,8 +289,11 @@
   const D = (A.data = { info: null, team: null, invites: null, devices: null, offline: false, err: '' });
   const isManager = () => D.info && ['owner', 'admin'].includes(D.info.role);
 
-  V.render = () => `<div class="page">${ui.head({ title: 'Hesap & Lisans', sub: esc(A.ws ? A.ws.name : '') })}<div id="acctRoot"><div class="card pad"><p class="muted">Yükleniyor…</p></div></div></div>`;
-  V.mount = () => { A.load(); };
+  /* Bulut kipi kapalıyken (yerel sürüm) #/account adresine elle gidilirse çökmesin */
+  const cloudOn = () => !!(SS.cloud && SS.cloud.enabled && SS.cloud.licenseInfo);
+  V.render = () => (cloudOn() ? `<div class="page">${ui.head({ title: 'Hesap & Lisans', sub: esc(A.ws ? A.ws.name : '') })}<div id="acctRoot"><div class="card pad"><p class="muted">Yükleniyor…</p></div></div></div>`
+    : `<div class="page">${ui.head({ title: 'Hesap & Lisans', sub: 'Yerel sürüm' })}<div class="card pad">${ui.empty('shield', 'Bu sürümde hesap gerekmiyor', 'Verileriniz yalnızca bu cihazda saklanıyor. Düzenli olarak Ayarlar’dan yedek alın.', `<a class="btn" href="#/settings">${I('gear')}Ayarlar</a>`)}</div></div>`);
+  V.mount = () => { if (cloudOn()) A.load(); };
 
   A.load = async () => {
     const c = C(), ws = c.ws;

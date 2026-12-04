@@ -198,7 +198,7 @@
     const changed = ui.current.name !== name || animate === true;
     ui.current = { name: SS.views[name] ? name : 'dashboard', params };
     const el = $('#view'); if (!el) return;
-    if (v.cleanup) { try { SS.views[ui._last]?.cleanup?.(); } catch (e) { /* */ } }
+    if (ui._last) { try { SS.views[ui._last]?.cleanup?.(); } catch (e) { /* */ } }
     ui._last = ui.current.name;
     const y = window.scrollY;
     try { el.innerHTML = v.render(...params); }
@@ -319,16 +319,20 @@
         footer: `<button class="btn ghost" data-sheet-close>Vazgeç</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfOk">${ok}</button>`,
         onClose: () => { if (!done) res(false); },
       });
-      $('#cfOk', api.el).addEventListener('click', () => { done = true; res(true); api.close(); });
+      $('#cfOk', api.el).addEventListener('click', () => { done = true; if (danger && SS.undo) SS.undo.arm(); res(true); api.close(); });
       if (danger) SS.sound.warn();
     });
 
-  ui.toast = function (msg, tone = 'ok') {
-    const t = document.createElement('div'); t.className = 'toast ' + tone; t.setAttribute('role', 'status');
-    t.innerHTML = `${I(tone === 'bad' ? 'alert' : tone === 'info' ? 'info' : 'check')}<span>${msg}</span>`;
-    $('#toasts').appendChild(t); requestAnimationFrame(() => t.classList.add('in'));
+  /* opt.action = { label, run } → bildirimde düğme. Onaylı bir silmeden hemen sonraki bildirime otomatik "Geri al" eklenir. */
+  ui.toast = function (msg, tone = 'ok', opt = {}) {
+    const z = SS.undo; if (!opt.action && tone !== 'bad' && z && z.snap && !z.attached && Date.now() - z.at < 1500) { z.attached = true; opt = { action: { label: 'Geri al', run: () => z.restore() }, ms: z.WINDOW - 600 }; }
+    const t = document.createElement('div'); t.className = 'toast ' + tone + (opt.action ? ' has-act' : ''); t.setAttribute('role', 'status');
+    t.innerHTML = `${I(tone === 'bad' ? 'alert' : tone === 'info' ? 'info' : 'check')}<span>${msg}</span>${opt.action ? `<button type="button" class="toast-act">${esc(opt.action.label)}</button>` : ''}`;
+    const box = $('#toasts'); if (!box) return; box.appendChild(t); requestAnimationFrame(() => t.classList.add('in'));
     tone === 'bad' ? SS.sound.warn() : tone === 'ok' && SS.sound.ok();
-    setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 3200);
+    const bye = () => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); };
+    if (opt.action) t.querySelector('.toast-act').addEventListener('click', () => { opt.action.run(); bye(); });
+    setTimeout(bye, opt.ms || 3200);
   };
 
   /* ---------------- form oluşturucu ---------------- */

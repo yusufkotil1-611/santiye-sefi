@@ -78,9 +78,9 @@
   SS.views.expenses = { title: 'Harcama & Ödeme', render: page };
 
   /* ---------------- harcama formu ---------------- */
-  function expForm(e) {
+  function expForm(e, preset) {
     const act = C.active(), pid = e ? e.projectId : act !== 'all' ? act : (SS.D.projects.find((p) => p.status === 'active') || SS.D.projects[0] || {}).id;
-    const values = e ? Object.assign({}, e) : { projectId: pid, date: U.today(), category: SS.C.cats[0], status: 'Ödendi', dueDate: U.addDays(U.today(), 30) };
+    const values = e ? Object.assign({}, e) : Object.assign({ projectId: pid, date: U.today(), category: SS.C.cats[0], status: 'Ödendi', dueDate: U.addDays(U.today(), 30) }, preset || {});
     ui.form({
       title: e ? 'Harcamayı Düzenle' : 'Yeni Harcama',
       values, fields: [
@@ -103,7 +103,8 @@
       },
     });
   }
-  SS.actions['exp.new'] = () => expForm(null);
+  /* data-preset (JSON) ile ön doldurulabilir — Şantiye AI "Akın Beton'a 45 bin ödedim" gibi cümlelerden kullanır */
+  SS.actions['exp.new'] = (el) => { let p = null; try { p = el && el.dataset && el.dataset.preset ? JSON.parse(el.dataset.preset) : null; } catch (x) { /* */ } expForm(null, p); };
   SS.actions['exp.edit'] = (el) => expForm(SS.store.find('expenses', el.dataset.id));
   SS.actions['exp.pay'] = (el) => { SS.store.upd('expenses', el.dataset.id, { status: 'Ödendi', paidDate: U.today() }); ui.rerender(); ui.toast('Ödeme tamamlandı olarak işaretlendi'); };
   SS.actions['exp.receipt'] = (el) => { const e = SS.store.find('expenses', el.dataset.id); ui.lightbox(e.receipt.id, e.desc); };

@@ -78,7 +78,7 @@
     const advs = SS.D.advances.filter((a) => U.monthKey(a.date) === mk && rows.some((r) => r.w.id === a.workerId)).sort((a, b) => b.date.localeCompare(a.date));
     return nav + kp + `<div class="card"><div class="card-h"><h3>Ekip Bazlı Özet</h3></div><div class="card-b"><div class="rolebar">${SS.C.roles.filter((r) => byRole[r]).map((r) => `<div><small>${r} · ${byRole[r].n} kayıt</small><b>${U.compact(byRole[r].gross)}</b><div class="sub">${U.num(byRole[r].days, 1)} adam-gün</div></div>`).join('')}</div></div></div>
       <div class="card">${ui.table({ rows, empty: 'Personel yok', foot: `<tr><td>Toplam</td><td></td><td class="num"></td><td></td><td class="num">${U.num(U.sum(rows, (r) => r.days), 1)}</td><td class="num">${U.money(gross)}</td><td class="num">${U.money(adv)}</td><td class="num">${U.money(gross - adv)}</td><td></td><td></td></tr>`, cols: [
-        { h: 'Personel', c: (r) => `<div class="t-main">${esc(r.w.name)}</div><div class="t-sub">${r.w.role}</div>` }, { h: 'Günlük', cls: 'num', c: (r) => U.money(r.w.wage) },
+        { h: 'Personel', c: (r) => `<div class="t-main">${esc(r.w.name)}</div><div class="t-sub">${esc(r.w.role)}</div>` }, { h: 'Günlük', cls: 'num', c: (r) => U.money(r.w.wage) },
         { h: 'T / Y / FM', cls: 'num', c: (r) => `${r.counts.T} / ${r.counts.Y} / ${r.counts.FM}` }, { h: 'İzin / Yok', cls: 'num', c: (r) => `${r.counts.I} / ${r.counts.D}` },
         { h: 'Çalışılan gün', cls: 'num', c: (r) => U.num(r.days, 1) }, { h: 'Brüt', cls: 'num', c: (r) => U.money(r.gross) }, { h: 'Avans', cls: 'num', c: (r) => (r.advance ? `<span class="neg">−${U.money(r.advance)}</span>` : '—') },
         { h: 'Net ödenecek', cls: 'num', c: (r) => `<b>${U.money(r.net)}</b>` }, { h: 'Durum', c: (r) => (r.paid ? ui.badge('Ödendi', 'ok') : r.net > 0 ? ui.badge('Bekliyor', 'warn') : ui.badge('—', 'muted')) },
@@ -94,14 +94,14 @@
       list.forEach((r) => SS.store.add('payrolls', { workerId: r.w.id, month: mk, days: r.days, gross: r.gross, advance: r.advance, net: r.net, paidDate: U.today(), expenseId: ex.id }, 'y'));
     });
   }
-  SS.actions['pay.one'] = (el) => { const r = C.payroll(S().month).find((x) => x.w.id === el.dataset.w); payRows([r]); ui.rerender(); ui.toast(`${r.w.name} için ${U.money(r.net)} ödeme gideri işlendi`); };
+  SS.actions['pay.one'] = (el) => { const r = C.payroll(S().month).find((x) => x.w.id === el.dataset.w); payRows([r]); ui.rerender(); ui.toast(`${esc(r.w.name)} için ${U.money(r.net)} ödeme gideri işlendi`); };
   SS.actions['pay.all'] = async () => { const rows = C.payroll(S().month).filter((r) => !r.paid && r.net > 0); if (!rows.length) return; if (await ui.confirm({ title: 'Tüm ödemeler işlensin mi?', text: `${rows.length} kişi için toplam <b>${U.money(U.sum(rows, (r) => r.net))}</b> İşçilik gideri olarak kaydedilir.`, ok: 'Ödemeleri işle', danger: false })) { payRows(rows); ui.rerender(); ui.toast('Aylık ödemeler gider olarak işlendi'); } };
   SS.actions['pay.undo'] = async (el) => { const p = SS.store.find('payrolls', el.dataset.id); SS.D.payrolls = SS.D.payrolls.filter((x) => x.id !== p.id); if (!SS.D.payrolls.some((x) => x.expenseId === p.expenseId)) SS.D.expenses = SS.D.expenses.filter((e) => e.id !== p.expenseId); else { const ex = SS.store.find('expenses', p.expenseId); if (ex) ex.amount = Math.max(0, ex.amount - p.net); } SS.store.save(); ui.rerender(); ui.toast('Ödeme geri alındı', 'info'); };
   SS.actions['adv.new'] = () => {
     ui.form({ title: 'Avans Ver', cls: 'small', values: { date: U.today() }, fields: [{ name: 'workerId', label: 'Personel', type: 'select', required: true, options: [['', '— Seçiniz —'], ...C.workers().map((w) => [w.id, `${w.name} (${w.role})`])] }, { name: 'amount', label: 'Tutar (₺)', type: 'money', required: true, min: 1 }, { name: 'date', label: 'Tarih', type: 'date', required: true }, { name: 'note', label: 'Not', placeholder: 'Maaş avansı' }],
       onSubmit(v) { SS.store.add('advances', { workerId: v.workerId, date: v.date, amount: v.amount, note: v.note }, 'a'); S().month = U.monthKey(v.date); ui.rerender(); ui.toast('Avans kaydedildi'); } });
   };
-  SS.actions['adv.del'] = (el) => { SS.store.del('advances', el.dataset.id); ui.rerender(); };
+  SS.actions['adv.del'] = (el) => { if (SS.undo) SS.undo.arm(); SS.store.del('advances', el.dataset.id); ui.rerender(); ui.toast('Avans silindi', 'info'); };
 
   /* ---------------- personel listesi ---------------- */
   function listView() {

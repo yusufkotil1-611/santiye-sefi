@@ -98,7 +98,7 @@
   SS.actions['concrete.edit'] = (el) => form(SS.store.find('concrete', el.dataset.id));
   SS.actions['concrete.res'] = (el) => {
     const c = SS.store.find('concrete', el.dataset.id), t = C.concreteTests(c).find((x) => !x.done) || C.concreteTests(c)[1];
-    ui.form({ title: `${c.element} — ${t.day}. gün sonucu`, cls: 'small', values: { res: '' }, fields: [{ name: 'res', label: 'Küp dayanımları (MPa)', required: true, placeholder: 'ör. 24,5 25,1 23,9', hint: 'Numune değerlerini boşlukla ayırın' }],
+    ui.form({ title: `${esc(c.element)} — ${t.day}. gün sonucu`, cls: 'small', values: { res: '' }, fields: [{ name: 'res', label: 'Küp dayanımları (MPa)', required: true, placeholder: 'ör. 24,5 25,1 23,9', hint: 'Numune değerlerini boşlukla ayırın' }],
       onSubmit(v) { const r = parseRes(v.res); if (!r.length) { ui.toast('Geçerli bir değer girin', 'bad'); return false; } SS.store.upd('concrete', c.id, { ['res' + t.day]: r }); ui.rerender(); const vd = t.day === 28 ? C.concreteVerdict(SS.store.find('concrete', c.id)) : null; ui.toast(vd === 'bad' ? 'Sonuç kaydedildi — kriterin altında!' : 'Sonuç kaydedildi', vd === 'bad' ? 'bad' : 'ok'); } });
   };
 
