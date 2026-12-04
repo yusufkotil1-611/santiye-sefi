@@ -1,6 +1,6 @@
 /* Şantiye Şefi — çevrimdışı çalışma için servis çalışanı (service worker)
    Strateji: önce önbellek, arkadan güncelle (stale-while-revalidate). İlk açılıştan sonra internetsiz çalışır. */
-const VERSION = 'santiye-sefi-20261204-100901';
+const VERSION = 'santiye-sefi-20261204-105921';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/modules.css',
