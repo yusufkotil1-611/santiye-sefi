@@ -1,4 +1,4 @@
-/* Şantiye Şefi — saha hava durumu (Open-Meteo, anahtarsız) + iş uygunluğu değerlendirmesi.
+/* E-Sefim — saha hava durumu (Open-Meteo, anahtarsız) + iş uygunluğu değerlendirmesi.
    Gizlilik: yalnızca kullanıcı etkinleştirince çalışır; internete yalnızca şantiye konumunun ADI (örn. "Serdivan, Sakarya") gönderilir.
    Sonuçlar cihazda önbelleğe alınır; internet yokken son veri gösterilir. */
 (function () {

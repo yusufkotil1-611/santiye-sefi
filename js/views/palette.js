@@ -13,10 +13,18 @@
   .pal-f{padding:8px 16px;border-top:1px solid var(--line-2);font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
   .bell{position:relative}.bell-n{position:absolute;top:3px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font:700 10.5px/17px var(--font);text-align:center;font-style:normal;display:none}.bell-n.on{display:block}.bell-n.warn{background:#d99a1d;color:#1a1205}
   .bell-list{display:flex;flex-direction:column;gap:8px}.bell-list a{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line-2)}.bell-list a:hover{border-color:var(--brand)}.bell-list .kpi-ic{width:36px;height:36px;margin:0}.bell-list b{display:block;font-size:14px;line-height:1.3}.bell-list small{color:var(--muted);font-size:12.5px}
-  @media(max-width:699px){#soundBtn{display:none}.layer:has(.sheet.pal){padding-top:0}.sheet.pal{width:100%;max-height:100vh;height:100vh;border-radius:0}}
+  @media(max-width:699px){.layer:has(.sheet.pal){padding-top:0}.sheet.pal{width:100%;max-height:100vh;height:100vh;border-radius:0}}
   `);
 
   const ACTIONS = [['exp.new', 'Harcama gir', 'receipt', 'brand'], ['stock.in', 'Malzeme girişi', 'box', 'ok'], ['stock.out', 'Malzeme çıkışı', 'arrowUp', 'warn'], ['wf.today', 'Puantaj al', 'users', 'info'], ['diary.new', 'Defter yaz', 'book', 'brand'], ['safety.check', 'İSG kontrolü', 'shield', 'ok'], ['punch.new', 'Eksik / kusur ekle', 'flag', 'bad'], ['mach.log', 'Makine kaydı', 'truck', 'info'], ['concrete.new', 'Beton dökümü ekle', 'layers', 'info'], ['order.new', 'Satın alma talebi', 'receipt', 'warn'], ['todo.new', 'Görev ekle', 'check', 'ok'], ['meet.new', 'Toplantı tutanağı yaz', 'note', 'info'], ['proj.new', 'Yeni şantiye ekle', 'building', 'brand']];
+  ACTIONS.push(['appt.new', 'Randevu ver', 'calendar', 'brand'], ['appt.slots', 'Boş saatleri paylaş', 'clock', 'info'], ['lead.new', 'Aday müşteri ekle', 'phone', 'ok'], ['tkt.new', 'Servis talebi aç', 'wrench', 'warn'], ['quote.new', 'Teklif hazırla', 'file', 'brand'], ['bid.new', 'Fiyat karşılaştır', 'target', 'info'], ['cash.in', 'Kasa hareketi gir', 'wallet', 'ok'], ['chq.new', 'Çek / senet ekle', 'receipt', 'warn'], ['rec.new', 'Sabit gider tanımla', 'refresh', 'info'], ['visit.in', 'Ziyaretçi girişi', 'gate', 'info'], ['visit.muster', 'Acil toplanma listesi', 'alert', 'bad'], ['cert.new', 'Personel belgesi ekle', 'badge', 'ok'], ['leave.new', 'İzin ekle', 'sun', 'info'], ['ast.new', 'Demirbaş ekle', 'tool', 'brand'], ['risk.new', 'Risk ekle', 'alert', 'warn'], ['inc.new', 'Kaza / ramak kala kaydet', 'alert', 'bad'], ['talk.new', 'İşbaşı konuşması ekle', 'users', 'ok'], ['ltr.new', 'Evrak kaydet', 'mail', 'info'], ['ltr.write', 'Tutanak / dilekçe yaz', 'pen', 'brand']);
+  /* Yeni modüllerde kayıt arama: [koleksiyon, aranan metin, alt satır, simge, açan eylem ya da sayfa] */
+  const FIND = [
+    ['appts', (x) => `${x.title} ${x.person || ''}`, (x) => x.title, (x) => `Randevu · ${U.fmtDateShort(x.date)} ${x.time || ''}`, 'calendar', 'appt.open'], ['leads', (x) => `${x.name} ${x.phone || ''}`, (x) => x.name, (x) => `Aday müşteri · ${x.stage}`, 'phone', 'lead.open'],
+    ['tickets', (x) => `${x.title} ${x.name || ''} ${x.no}`, (x) => x.title, (x) => `Servis · ${x.status}`, 'wrench', 'tkt.edit'], ['quotes', (x) => `${x.title} ${x.customerName || ''} ${x.no}`, (x) => x.title, (x) => `Teklif · ${x.no}`, 'file', 'quote.edit'],
+    ['assets', (x) => `${x.name} ${x.code || ''} ${x.serial || ''}`, (x) => x.name, (x) => `Demirbaş · ${C.assetState(x)}`, 'tool', 'ast.open'], ['letters', (x) => `${x.subject} ${x.party || ''} ${x.no}`, (x) => x.subject, (x) => `Evrak · ${x.no}`, 'mail', 'ltr.edit'],
+    ['cheques', (x) => `${C.chequeParty(x)} ${x.no || ''}`, (x) => C.chequeParty(x), (x) => `${x.kind} · ${U.money(x.amount)} · ${U.fmtDateShort(x.due)}`, 'receipt', 'chq.edit'], ['customers', (x) => `${x.name} ${x.phone || ''}`, (x) => x.name, () => 'Müşteri', 'user', 'sales'],
+  ];
   const flat = () => ui.NAV.flatMap((g) => g.items).concat([{ id: 'settings', t: 'Ayarlar & Yedek', i: 'gear' }]);
 
   function results(q) {
@@ -34,6 +42,7 @@
       lim(D.todos.filter((t) => N(t.title).includes(n))).forEach((t) => add('Kayıtlar', t.title, 'Görev · ' + t.status, 'check', 'ok', () => SS.actions['todo.edit']({ dataset: { id: t.id } }), t.title));
       lim(D.concrete.filter((c) => N(c.element + ' ' + c.cls).includes(n))).forEach((c) => add('Kayıtlar', c.element, `Beton · ${c.cls} · ${U.num(c.qty, 1)} m³`, 'layers', 'info', () => SS.actions['concrete.edit']({ dataset: { id: c.id } }), c.element));
       lim(D.orders.filter((o) => N(o.item).includes(n))).forEach((o) => add('Kayıtlar', o.item, 'Talep · ' + o.status, 'receipt', 'warn', () => SS.actions['order.edit']({ dataset: { id: o.id } }), o.item));
+      FIND.forEach(([c, txt, l, sub, ic, a]) => lim(D[c].filter((x) => N(txt(x)).includes(n))).forEach((x) => add('Kayıtlar', l(x), sub(x), ic, 'info', () => (SS.actions[a] ? SS.actions[a]({ dataset: { id: x.id } }, { stopPropagation() {} }) : ui.go(a)), txt(x))));
       SS.tools.kb.filter((k) => N(k.t + ' ' + k.kw).includes(n)).slice(0, 3).forEach((k) => add('Bilgi', k.t, 'Rehber', 'info', 'info', () => { ui.vs('guide').tab = 'kb'; ui.vs('guide').q = q; ui.go('guide'); }, k.t));
     }
     const order = ['İşlemler', 'Sayfalar', 'Kayıtlar', 'Bilgi'];

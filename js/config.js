@@ -1,4 +1,4 @@
-/* Şantiye Şefi — bulut yapılandırması
+/* E-Sefim — bulut yapılandırması
    Bu iki değer boşsa uygulama bugüne kadarki gibi YALNIZCA bu cihazda çalışır (hesap/giriş/senkron yok).
    Doldurulunca giriş zorunlu olur ve veriler firmaya bağlı olarak buluta eşitlenir.
 

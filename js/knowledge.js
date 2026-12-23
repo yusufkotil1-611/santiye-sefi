@@ -1,4 +1,4 @@
-/* Şantiye Şefi — hesap motoru (metraj / malzeme) ve şantiye bilgi bankası. Hem "Rehber & Hesaplar" sayfası hem Şantiye AI kullanır. */
+/* E-Sefim — hesap motoru (metraj / malzeme) ve şantiye bilgi bankası. Hem "Rehber & Hesaplar" sayfası hem Şantiye AI kullanır. */
 (function () {
   const SS = window.SS, U = SS.U;
   const T = (SS.tools = {});

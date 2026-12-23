@@ -60,14 +60,14 @@
   SS.actions['todo.toggle'] = (el, ev) => { ev && ev.stopPropagation(); const t = SS.store.find('todos', el.dataset.id); if (!t) return; const done = t.status !== 'Bitti'; SS.store.upd('todos', t.id, { status: done ? 'Bitti' : 'Açık', done: done ? U.today() : '' }); ui.rerender(); if (done) SS.sound.ok(); };
   SS.actions['todo.showdone'] = () => { const s = ui.vs('todos'); s.showDone = !s.showDone; ui.rerender(); };
 
-  function todoForm(t) {
+  function todoForm(t, pre) {
     const e = !!t;
-    ui.form({ title: e ? 'Görevi Düzenle' : 'Yeni Görev', values: e ? t : { priority: 'Orta', due: U.today(), projectId: C.active() !== 'all' ? C.active() : '' }, cls: '',
+    ui.form({ title: e ? 'Görevi Düzenle' : 'Yeni Görev', values: e ? t : Object.assign({ priority: 'Orta', due: U.today(), projectId: C.active() !== 'all' ? C.active() : '' }, pre), cls: '',
       fields: [{ name: 'title', label: 'Görev', required: true }, { name: 'projectId', label: 'Şantiye', type: 'select', options: [['', 'Genel'], ...ui.projOpts()], half: true }, { name: 'due', label: 'Tarih', type: 'date' }, { name: 'priority', label: 'Öncelik', type: 'select', options: SS.C.priorities }, { name: 'assignee', label: 'Sorumlu', half: true }, { name: 'note', label: 'Not', type: 'textarea', rows: 2 }, ...(e ? [{ name: 'status', label: 'Durum', type: 'select', options: ['Açık', 'Bitti'], half: true }] : [])],
       danger: e ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Görev silinsin mi?', text: esc(t.title) })) { SS.store.del('todos', t.id); a.close(); ui.rerender(); ui.refreshBadges(); } } } : null,
       onSubmit(v) { const d = { title: v.title, projectId: v.projectId, due: v.due, priority: v.priority, assignee: v.assignee, note: v.note }; if (e) { d.status = v.status || t.status; d.done = d.status === 'Bitti' ? t.done || U.today() : ''; SS.store.upd('todos', t.id, d); } else SS.store.add('todos', Object.assign(d, { status: 'Açık', created: U.today() }), 'k'); ui.rerender(); ui.refreshBadges(); ui.toast('Görev kaydedildi'); } });
   }
-  SS.actions['todo.new'] = () => todoForm(null);
+  SS.actions['todo.new'] = (el) => { let p = {}; try { p = JSON.parse((el && el.dataset && el.dataset.preset) || '{}'); } catch (e) { /* */ } todoForm(null, p); };
   SS.actions['todo.edit'] = (el) => todoForm(SS.store.find('todos', el.dataset.id));
 
   /* ---------- toplantı tutanağı ---------- */

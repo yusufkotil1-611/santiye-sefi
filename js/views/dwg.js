@@ -1,344 +1,352 @@
-/* DWG / DXF / PDF / görsel çizim görüntüleyici — pan & zoom, katman, kalibrasyonlu uzunluk ve alan ölçümü */
+/* Çizim Görüntüleyici — DWG / DXF / PDF / görsel; katman, arama, yakalamalı ölçüm, oda alanı, sayım, işaretleme, karşılaştırma.
+   Geometri: js/cad-core.js · ekran: js/cad-gl.js · dosya okuma: js/cad-load.js · asistan: js/views/dwg-ai.js */
 (function () {
-  const SS = window.SS, U = SS.U, C = SS.calc, ui = SS.ui, I = ui.icon, esc = U.esc;
+  const SS = window.SS, U = SS.U, C = SS.calc, ui = SS.ui, I = ui.icon, esc = U.esc, K = window.SSCad, LD = SS.cadLoad;
 
   SS.css(`
-  .dwg{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
-  .dwg-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:76px}
-  .dwg-list{display:flex;flex-direction:column;gap:6px;padding:10px}
-  .dwg-item{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;border:1.5px solid transparent;cursor:pointer;text-align:left;background:transparent;width:100%}
-  .dwg-item:hover{background:var(--surface-2)}.dwg-item.on{border-color:var(--brand);background:var(--brand-soft)}.dwg-item .kpi-ic{width:36px;height:36px;margin:0}.dwg-item b{display:block;font-size:13.5px;line-height:1.3}.dwg-item small{color:var(--muted);font-size:12px}
-  .layers{padding:6px 14px 12px;display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto}.layers label{display:flex;align-items:center;gap:10px;padding:7px 4px;font-size:13.5px;font-weight:600;cursor:pointer;border-radius:8px}.layers label:hover{background:var(--surface-2)}
-  .layers input{width:18px;height:18px;accent-color:var(--brand)}.layers i{width:12px;height:12px;border-radius:4px;flex:none}.layers small{margin-left:auto;color:var(--muted);font-weight:500}
-  .dwg-stage{overflow:hidden;display:flex;flex-direction:column}
-  .dwg-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px;border-bottom:1px solid var(--line-2);background:var(--surface)}
-  .dtool{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:11px;border:1.5px solid var(--line);background:var(--surface);font-weight:650;font-size:13.5px;cursor:pointer;transition:all .15s}
-  .dtool:hover{border-color:var(--ink-2)}.dtool.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.dtool .ic{width:18px;height:18px}
-  .dsep{width:1px;height:26px;background:var(--line);margin:0 4px}
-  .dwg-canvas-wrap{position:relative;height:calc(100vh - 290px);min-height:440px;background:#161b22;touch-action:none;overflow:hidden}.dwg-canvas-wrap.light{background:#f7f7f5}
-  .dwg-canvas-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}.dwg-canvas-wrap.tool-dist canvas,.dwg-canvas-wrap.tool-area canvas,.dwg-canvas-wrap.tool-calib canvas,.dwg-canvas-wrap.tool-note canvas{cursor:crosshair}
-  .dwg-hud{position:absolute;left:10px;bottom:10px;background:rgba(15,19,23,.78);color:#e8eaed;font-size:12px;padding:6px 11px;border-radius:10px;pointer-events:none;font-variant-numeric:tabular-nums;backdrop-filter:blur(4px)}
-  .dwg-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--brand);color:var(--brand-ink);font-weight:650;font-size:13px;padding:7px 14px;border-radius:99px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:92%;text-align:center}
-  .dwg-meas{position:absolute;right:10px;top:10px;width:230px;max-height:60%;overflow:auto;background:rgba(15,19,23,.86);color:#e8eaed;border-radius:14px;padding:10px 12px;font-size:12.5px;backdrop-filter:blur(6px)}
-  .dwg-meas h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9aa4af;display:flex;justify-content:space-between;align-items:center}.dwg-meas h4 button{background:none;border:0;color:#ffb27a;font-weight:700;cursor:pointer;font-size:12px}
-  .dwg-meas div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid rgba(255,255,255,.08)}.dwg-meas b{color:#ffb27a;font-variant-numeric:tabular-nums}
-  .dwg-embed{width:100%;height:calc(100vh - 290px);min-height:440px;border:0;background:#fff}
-  .dwg-note{padding:12px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--line-2)}
-  .dwg>*{min-width:0}.dwg-side .card{min-width:0}
-  @media(max-width:1099px){.dwg{grid-template-columns:minmax(0,1fr)}.dwg-stage{order:-1}.dwg-side{position:static}.dwg-canvas-wrap,.dwg-embed{height:64vh;min-height:360px}.dwg-meas{width:190px}}
-  @media(max-width:699px){.dwg-tools .dtool span{display:none}.dtool{padding:0 11px}.dwg-list{flex-direction:row;overflow-x:auto}.dwg-item{min-width:230px}.dwg-meas{display:none}}
+  .cad{display:flex;flex-direction:column;height:calc(100dvh - 104px);min-height:480px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface);position:relative}
+  .cad.full{position:fixed;inset:0;z-index:60;height:100dvh;border:0;border-radius:0}
+  .cad-top{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line-2);min-height:56px}
+  .cad-name{display:flex;align-items:center;gap:9px;background:none;border:0;font-weight:700;font-size:14.5px;cursor:pointer;min-width:0;max-width:30%;text-align:left;padding:6px 8px;border-radius:10px;color:var(--ink)}.cad-name:hover{background:var(--surface-2)}.cad-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cad-name small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+  .cad-find{position:relative;flex:1;max-width:360px;min-width:90px}.cad-find input{width:100%;height:40px;border-radius:11px;border:1.5px solid var(--line);background:var(--surface-2);color:var(--ink);padding:0 12px 0 36px;font-size:14px}.cad-find>.ic{position:absolute;left:11px;top:11px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+  .cad-hits{position:absolute;top:44px;left:0;min-width:100%;width:max-content;max-width:min(420px,88vw);max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);z-index:9;padding:5px}.cad-hits:empty{display:none}
+  .cad-hits button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 11px;border-radius:9px;cursor:pointer;font-size:13.5px;color:var(--ink)}.cad-hits button:hover,.cad-hits button:focus-visible{background:var(--surface-2)}.cad-hits small{display:block;color:var(--muted);font-size:11.5px}.cad-hits p{padding:9px 11px;font-size:13px;color:var(--muted)}
+  .cad-b{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px;border:1.5px solid transparent;background:transparent;color:var(--ink-2);cursor:pointer}.cad-b:hover{background:var(--surface-2);color:var(--ink)}.cad-b.on{background:var(--brand-soft);color:var(--brand-text);border-color:var(--brand)}.cad-b .ic{width:20px;height:20px}
+  .cad-mid{flex:1;display:flex;min-height:0;position:relative}
+  .cad-rail{width:84px;flex:none;border-right:1px solid var(--line-2);overflow:auto;padding:6px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+  .cad-t{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;border:0;border-radius:11px;background:none;color:var(--ink-2);font-size:11px;font-weight:650;line-height:1.15;cursor:pointer;flex:none;min-height:50px;text-align:center}.cad-t:hover{background:var(--surface-2);color:var(--ink)}.cad-t.on{background:var(--brand);color:var(--brand-ink)}.cad-t .ic{width:21px;height:21px}
+  .cad-rail hr{border:0;border-top:1px solid var(--line-2);margin:5px 6px;width:auto;flex:none}
+  .cad-stage{flex:1;position:relative;overflow:hidden;background:#161b22;touch-action:none;min-width:0;user-select:none;-webkit-user-select:none}.cad-stage.light{background:#fbfbf9}
+  .cad-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}.cad-stage .cad-hit{position:absolute;inset:0;cursor:grab}.cad-stage.aim .cad-hit{cursor:crosshair}.cad-stage.panning .cad-hit{cursor:grabbing}
+  .cad-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(15,19,23,.88);color:#fff;font-weight:600;font-size:13px;padding:8px 15px;border-radius:99px;pointer-events:none;max-width:92%;text-align:center}.cad-hint:empty{display:none}
+  .cad-hud{position:absolute;left:10px;bottom:10px;background:rgba(15,19,23,.78);color:#e8eaed;font-size:12px;padding:6px 11px;border-radius:10px;font-variant-numeric:tabular-nums;border:0;cursor:pointer}
+  .cad-act{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:7px}.cad-act:empty{display:none}.cad-act .btn{box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .cad-info{position:absolute;right:10px;top:10px;width:min(300px,calc(100% - 20px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13px;box-shadow:var(--shadow)}.cad-info:empty{display:none}.cad-info h4{margin:0 28px 6px 0;font-size:14.5px;overflow-wrap:anywhere}.cad-info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.cad-info dt{color:var(--muted)}.cad-info dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.cad-info .row{margin-top:10px;gap:6px}.cad-info .cad-x{position:absolute;right:6px;top:6px;width:32px;height:32px}
+  .cad-loupe{position:absolute!important;width:132px!important;height:132px!important;inset:auto!important;border-radius:50%;border:3px solid #ff8a3d;box-shadow:0 8px 24px rgba(0,0,0,.5);background:#161b22;display:none!important}.cad-loupe.on{display:block!important}
+  .cad-load{position:absolute;inset:0;display:grid;place-items:center;color:#e8eaed;background:rgba(15,19,23,.7);text-align:center;font-weight:600;font-size:14px;padding:20px}.cad-load i{display:block;width:220px;height:6px;border-radius:9px;background:rgba(255,255,255,.18);margin:12px auto 0;overflow:hidden}.cad-load i::after{content:"";display:block;height:100%;width:var(--p,8%);background:#ff8a3d;transition:width .3s}
+  .cad-panel{width:340px;flex:none;border-left:1px solid var(--line-2);display:flex;flex-direction:column;min-height:0;background:var(--surface)}.cad:not(.pn) .cad-panel{display:none}
+  .cad-tabs{display:flex;border-bottom:1px solid var(--line-2);flex:none}.cad-tabs button{flex:1;border:0;background:none;padding:13px 2px 11px;font-weight:650;font-size:12.5px;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent}.cad-tabs button.on{color:var(--brand-text);border-color:var(--brand)}
+  .cad-pb{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:9px;min-height:0}.cad-pb h4{margin:8px 0 0;font-size:13px}.cad-pb .sub{font-size:12.5px}
+  .cad-it{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;border:1.5px solid var(--line-2);cursor:pointer;text-align:left;background:transparent;width:100%;color:var(--ink)}.cad-it:hover{background:var(--surface-2)}.cad-it.on{border-color:var(--brand);background:var(--brand-soft)}.cad-it>.ic{width:20px;height:20px;flex:none;color:var(--muted)}.cad-it b{display:block;font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}.cad-it small{color:var(--muted);font-size:12px}.cad-it .grow{min-width:0}.cad-it strong{font-variant-numeric:tabular-nums;font-size:13.5px;white-space:nowrap}
+  .cad-ly{display:flex;align-items:center;gap:4px;border-radius:9px;padding-right:2px}.cad-ly:hover{background:var(--surface-2)}.cad-ly label{display:flex;align-items:center;gap:9px;padding:8px 6px;font-size:13.5px;font-weight:600;cursor:pointer;flex:1;min-width:0}.cad-ly input{width:18px;height:18px;accent-color:var(--brand);flex:none}.cad-ly i{width:13px;height:13px;border-radius:4px;flex:none;border:1px solid var(--line)}.cad-ly span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cad-ly small{margin-left:auto;color:var(--muted);font-weight:500;flex:none}.cad-ly button{border:0;background:none;color:var(--muted);font-size:12px;font-weight:650;padding:8px 6px;cursor:pointer;border-radius:8px}.cad-ly button:hover{color:var(--brand-text)}
+  .cad-pg{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:650;white-space:nowrap}
+  .cad-empty{max-width:560px;margin:4vh auto;text-align:center}
+  @media(max-width:1179px){.cad-panel{position:absolute;right:0;top:0;bottom:0;z-index:7;box-shadow:-10px 0 30px rgba(0,0,0,.2)}}
+  @media(max-width:699px){.cad{height:calc(100dvh - 158px - env(safe-area-inset-bottom));margin:-6px -4px 0}.cad.full{height:100dvh;margin:0}.cad-mid{flex-direction:column}.cad-stage{order:0;min-height:0}.cad-rail{order:1;width:auto;flex-direction:row;border-right:0;border-top:1px solid var(--line-2);overflow-x:auto;padding:4px}.cad-t{min-width:66px}.cad-rail hr{border-top:0;border-left:1px solid var(--line-2);margin:6px 3px}
+    .cad-panel{left:0;width:auto;top:22%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;overflow:hidden;box-shadow:0 -10px 30px rgba(0,0,0,.3)}.cad-top{padding:6px;gap:2px;flex-wrap:nowrap}.cad-name{max-width:none;flex:0 1 auto;padding:4px}.cad-name small{display:none}.cad-name .ic{display:none}.cad-top .opt{display:none}.cad-pg{position:absolute;right:10px;bottom:92px;z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 4px}.cad-pg:empty{display:none}.cad-info{top:auto;bottom:52px;right:10px}.cad-hits{position:fixed;left:8px;right:8px;top:auto;max-width:none;width:auto}}
   `);
 
-  /* ---------------- katman stilleri ---------------- */
-  const LS = {
-    DUVAR: { n: 'Duvarlar', c: '#e8e8e8', c2: '#1f2328', w: 2.2 }, KAPI: { n: 'Kapılar', c: '#4fd1c5', c2: '#0f766e', w: 1.2 }, PENCERE: { n: 'Pencereler', c: '#63b3ed', c2: '#1d4ed8', w: 1.6 },
-    KOLON: { n: 'Kolonlar (statik)', c: '#f6ad55', c2: '#b45309', w: 1.2 }, PERDE: { n: 'Perdeler (statik)', c: '#f6ad55', c2: '#92400e', w: 1.2 }, 'KİRİŞ': { n: 'Kirişler', c: '#ed8936', c2: '#9a3412', w: 1.5 },
-    AKS: { n: 'Akslar', c: '#fc8181', c2: '#b91c1c', w: 0.9, dash: [14, 5, 3, 5] }, 'ÖLÇÜ': { n: 'Ölçülendirme', c: '#9ae6b4', c2: '#15803d', w: 0.9 }, YAZI: { n: 'Yazılar', c: '#e2e8f0', c2: '#1f2328', w: 1 },
-    'TESİSAT': { n: 'Mekanik tesisat', c: '#4299e1', c2: '#1d4ed8', w: 1.9 }, 'ELEKTRİK': { n: 'Elektrik', c: '#ecc94b', c2: '#a16207', w: 1.3 }, BALKON: { n: 'Balkon / çıkma', c: '#a0aec0', c2: '#52525b', w: 1.2, dash: [7, 4] }, 'DÖŞEME': { n: 'Döşeme', c: '#a0aec0', c2: '#52525b', w: 1 },
-  };
+  /* ================= durum ================= */
+  const S = () => ui.vs('dwg', { id: '', hidden: {}, light: false, tab: 'list', panel: innerWidth > 1179, page: {}, ortho: false, snap: true, lw: true });
+  const drawings = () => C.scope('drawings'), cur = () => { const s = S(), l = drawings(); return l.find((d) => d.id === s.id) || l[0]; };
+  const views = {}; let V = null, node = null;
+  const page = (d) => (d.kind === 'pdf' ? S().page[d.id] || 1 : 1), unit = () => (V && ((V.cmp && V.cmp.unitToM) || V.d.unitToM || (V.sc && V.sc.unitToM))) || null;
+  const fL = (w) => { const k = unit(); if (!k) return U.num(w, 0) + ' birim'; const m = w * k; return m < 1 ? U.num(m * 100, 1) + ' cm' : U.num(m, 2) + ' m'; }, fA = (a) => { const k = unit(); return k ? U.num(a * k * k, 2) + ' m²' : U.num(a, 0) + ' birim²'; };
+  const deg = (p) => { const a = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]), b = Math.atan2(p[2][1] - p[1][1], p[2][0] - p[1][0]); let x = Math.abs(((b - a) * 180) / Math.PI); return x > 180 ? 360 - x : x; };
+  /* Ölçüm → { v: metin, L: metre, A: m², n: adet } */
+  function val(m) {
+    const k = unit() || 0, p = m.pts;
+    if (m.type === 'dist' || m.type === 'chain') { const l = K.polyLen(p, false); return { v: fL(l), L: l * k }; }
+    if (m.type === 'area') { const a = K.polyArea(p), l = K.polyLen(p, true); return { v: fA(a), A: a * k * k, L: l * k, sub: 'Çevre ' + fL(l) }; }
+    if (m.type === 'angle') return { v: U.num(deg(p), 1) + '°' };
+    if (m.type === 'radius') return { v: 'R ' + fL(m.r), L: m.r * k, sub: `Çap ${fL(m.r * 2)} · çevre ${fL(K.TAU * m.r)}` };
+    if (m.type === 'coord') return { v: k ? `X ${U.num(p[0][0] * k, 2)} · Y ${U.num(p[0][1] * k, 2)}` : `X ${U.num(p[0][0], 0)} · Y ${U.num(p[0][1], 0)}` };
+    if (m.type === 'count') return { v: `${m.n} adet`, n: m.n };
+    if (m.type === 'val') return { v: m.area ? fA(m.area) : fL(m.len), L: m.len * k, A: (m.area || 0) * k * k, sub: m.area ? 'Çevre ' + fL(m.len) : '' }; return { v: '' };
+  }
+  const MT = { dist: 'Uzunluk', chain: 'Zincir uzunluk', area: 'Alan', angle: 'Açı', radius: 'Yarıçap', coord: 'Koordinat', count: 'Sayım', val: 'Nesne' };
+  const MI = { dist: 'ruler', chain: 'chain', area: 'area', angle: 'angle', radius: 'radius', coord: 'target', count: 'shapes', val: 'cursor' };
+  const onPage = (m) => (m.pg || 1) === page(V.d), meas = () => (V.d.meas || []).filter(onPage), marks = () => (V.d.marks || []).filter(onPage), notes = () => (V.d.notes || []).filter(onPage);
+  const save = () => SS.store.save();
+  function addMeas(m, name) { const d = V.d; d.meas = d.meas || []; const n = d.meas.filter((x) => x.type === m.type).length + 1; Object.assign(m, { id: U.id('m'), name: name || `${MT[m.type]} ${n}`, pg: page(d) }); m.pts = m.pts.map((p) => [+p[0].toFixed(4), +p[1].toFixed(4)]); d.meas.push(m); V.undo.push(['meas', m.id]); save(); V.sel = m.id; SS.sound.ok(); panel('meas'); req(); return m; }
+  function addMark(m) { const d = V.d; d.marks = d.marks || []; Object.assign(m, { id: U.id('k'), pg: page(d) }); m.pts = m.pts.map((p) => [+p[0].toFixed(3), +p[1].toFixed(3)]); d.marks.push(m); V.undo.push(['marks', m.id]); save(); panel('meas'); req(); }
 
-  /* ---------------- örnek çizimler (vektör) ---------------- */
-  function builder() {
-    const E = [];
-    return { E,
-      L: (l, x1, y1, x2, y2) => E.push({ t: 'l', l, p: [x1, y1, x2, y2] }),
-      P: (l, p, c = false, f = false) => E.push({ t: 'p', l, p, c, f }),
-      R: (l, x0, y0, x1, y1, f = false) => E.push({ t: 'p', l, p: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c: true, f }),
-      O: (l, x, y, r, f = false) => E.push({ t: 'c', l, x, y, r, f }),
-      T: (l, x, y, h, s, a = 'c') => E.push({ t: 't', l, x, y, h, s, a }) };
+  /* ================= görünüm dönüşümleri ================= */
+  const w2s = (x, y) => [(x - V.cx) * V.k + V.W / 2, V.H / 2 - (y - V.cy) * V.k], s2w = (x, y) => [(x - V.W / 2) / V.k + V.cx, (V.H / 2 - y) / V.k + V.cy];
+  const scene = () => V.cmp || V.sc;
+  function req(view) { if (!V) return; if (view) V.dirty = true; if (!V.raf) V.raf = requestAnimationFrame(frame); }
+  const boxView = (b, pad = 1.08) => ({ cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, k: Math.min(V.W / (Math.max(1e-6, b[2] - b[0]) * pad), V.H / (Math.max(1e-6, b[3] - b[1]) * pad)) });
+  const pushHist = () => { const h = V.hist, l = h[h.length - 1]; if (!l || Math.abs(l.k / V.k - 1) > 0.05 || Math.hypot(l.cx - V.cx, l.cy - V.cy) * V.k > 40) { h.push({ cx: V.cx, cy: V.cy, k: V.k }); if (h.length > 40) h.shift(); } };
+  function go(t, instant) {
+    pushHist(); t.k = lim(t.k); if (instant || matchMedia('(prefers-reduced-motion:reduce)').matches) { Object.assign(V, t); keep(); req(true); return; }
+    const a = { cx: V.cx, cy: V.cy, k: V.k }, t0 = performance.now(), me = (V.anim = {}); const step = (n) => { if (!V || V.anim !== me) return; const q = Math.min(1, (n - t0) / 380), e = 1 - Math.pow(1 - q, 3); V.k = a.k * Math.pow(t.k / a.k, e); const f = Math.abs(t.k - a.k) < a.k * 0.02 ? e : (1 / a.k - 1 / V.k) / (1 / a.k - 1 / t.k); V.cx = a.cx + (t.cx - a.cx) * f; V.cy = a.cy + (t.cy - a.cy) * f; req(true); if (q < 1) requestAnimationFrame(step); else { Object.assign(V, t); V.anim = null; keep(); req(true); } }; requestAnimationFrame(step);
   }
-  function arcPts(cx, cy, r, a0, a1, n = 10) { const o = []; for (let i = 0; i <= n; i++) { const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; }
-  function axesAndDims(b, W, H, withDims) {
-    const xs = [0, 1300, 1700, 3000], ys = [0, 850, 1700], A = ['A', 'B', 'C', 'D'];
-    xs.forEach((x, i) => { b.L('AKS', x, -260, x, H + 260); b.O('AKS', x, -330, 70); b.T('AKS', x, -330, 62, A[i]); b.O('AKS', x, H + 330, 70); b.T('AKS', x, H + 330, 62, A[i]); });
-    ys.forEach((y, i) => { b.L('AKS', -260, y, W + 260, y); b.O('AKS', -330, y, 70); b.T('AKS', -330, y, 62, String(i + 1)); b.O('AKS', W + 330, y, 70); b.T('AKS', W + 330, y, 62, String(i + 1)); });
-    if (!withDims) return;
-    const dH = (x1, x2, y, s) => { b.L('ÖLÇÜ', x1, y, x2, y); b.L('ÖLÇÜ', x1 - 14, y - 14, x1 + 14, y + 14); b.L('ÖLÇÜ', x2 - 14, y - 14, x2 + 14, y + 14); b.L('ÖLÇÜ', x1, y + 20, x1, y + 60); b.L('ÖLÇÜ', x2, y + 20, x2, y + 60); b.T('ÖLÇÜ', (x1 + x2) / 2, y - 34, 28, s); };
-    const dV = (y1, y2, x, s) => { b.L('ÖLÇÜ', x, y1, x, y2); b.L('ÖLÇÜ', x - 14, y1 - 14, x + 14, y1 + 14); b.L('ÖLÇÜ', x - 14, y2 - 14, x + 14, y2 + 14); b.L('ÖLÇÜ', x + 20, y1, x + 60, y1); b.L('ÖLÇÜ', x + 20, y2, x + 60, y2); b.T('ÖLÇÜ', x - 34, (y1 + y2) / 2, 28, s, 'r'); };
-    dH(0, 1300, -440, '13.00'); dH(1300, 1700, -440, '4.00'); dH(1700, 3000, -440, '13.00'); dH(0, 3000, -540, '30.00');
-    dV(0, 850, -440, '8.50'); dV(850, 1700, -440, '8.50'); dV(0, 1700, -540, '17.00');
+  const lim = (k) => U.clamp(k, V.k0 * 0.2, V.k0 * 60000), fit = (i) => go(boxView(scene().view), i), keep = () => { views[LD.key(V.d, page(V.d))] = { cx: V.cx, cy: V.cy, k: V.k }; };
+  const zoomAt = (f, x = V.W / 2, y = V.H / 2) => { const w = s2w(x, y); V.anim = null; V.k = lim(V.k * f); V.cx = w[0] - (x - V.W / 2) / V.k; V.cy = w[1] + (y - V.H / 2) / V.k; moving(); req(true); };
+  const zoomBox = (b, pad = 1.35) => go(boxView(b, pad)), zoomText = (t) => { const w = Math.max(t.h * 26, 1e-6); zoomBox([t.x - w, t.y - w, t.x + w, t.y + w], 1); V.hl = { pts: [[t.x, t.y]], t0: performance.now() }; req(); };
+  function moving() { V.mv = performance.now(); clearTimeout(V.mvt); V.mvt = setTimeout(() => { if (!V) return; V.fast = false; V.slow = 0; keep(); V.mv = 0; req(true); }, 160); }
+
+  /* ================= çizim ================= */
+  function frame(t) {
+    if (!V) return; V.raf = 0; if (V.mv && V.lt) { const dt = t - V.lt; if (dt < 400) V.slow = (V.slow || 0) * 0.7 + dt * 0.3; if (V.slow > 55 && scene() && scene().ns > 3e5) V.fast = true; } V.lt = t;
+    if (V.dirty && V.sc) { V.dirty = false; const sc = scene(), o = { cx: V.cx, cy: V.cy, k: V.k, W: V.W, H: V.H, dpr: V.dpr, light: light(), vis: V.vis, lw: S().lw, fast: V.fast }; if (!sc.ghost) V.R.draw(o); raster(sc); texts(sc); }
+    overlay(); if (V.hl && performance.now() - V.hl.t0 < 2600) req();
   }
-  function buildArch() {
-    const b = builder(), W = 3000, H = 1700;
-    b.P('DUVAR', [[0, 0], [W, 0], [W, H], [0, H]], true); b.P('DUVAR', [[25, 25], [W - 25, 25], [W - 25, H - 25], [25, H - 25]], true);
-    [1300, 1700].forEach((x) => { b.L('DUVAR', x - 12, 0, x - 12, H); b.L('DUVAR', x + 12, 0, x + 12, H); });
-    /* çekirdek: giriş holü, merdiven, asansör, şaft */
-    b.R('DUVAR', 1312, 500, 1688, 1000); for (let y = 520; y < 1000; y += 25) b.L('DUVAR', 1330, y, 1670, y); b.L('DUVAR', 1500, 500, 1500, 1000); b.T('YAZI', 1500, 1030, 26, 'MERDİVEN (↑)');
-    b.R('DUVAR', 1312, 1060, 1688, 1450); b.L('DUVAR', 1312, 1060, 1688, 1450); b.L('DUVAR', 1312, 1450, 1688, 1060); b.T('YAZI', 1500, 1255, 28, 'ASANSÖR');
-    b.T('YAZI', 1500, 1580, 26, 'ŞAFT'); b.T('YAZI', 1500, 250, 30, 'GİRİŞ HOLÜ');
-    /* daire ünitesi */
-    const rooms = [[0, 0, 700, 380, 'SALON'], [700, 0, 1000, 300, 'MUTFAK'], [1000, 0, 1300, 380, 'BANYO / WC'], [0, 380, 1300, 500, 'HOL'], [0, 500, 470, 850, 'YATAK 1'], [470, 500, 860, 850, 'YATAK 2'], [860, 500, 1300, 850, 'YATAK 3']];
-    const doors = [[1300, 485, 0, 270, 180], [330, 500, 0, 360, 270], [560, 500, 0, 360, 270], [960, 500, 0, 360, 270], [560, 380, 0, 90, 0], [1190, 380, 0, 180, 90]];
-    const wins = [[0, 100, 0, 300], [100, 0, 560, 0], [0, 580, 0, 780], [770, 0, 940, 0], [1090, 0, 1210, 0]];
-    const lights = [[350, 190], [850, 150], [1150, 190], [650, 440], [1100, 440], [235, 675], [665, 675], [1080, 675]], sockets = [[30, 100], [30, 300], [300, 30], [1270, 700], [700, 840], [30, 740], [1000, 30]];
-    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([mx, my], ui_) => {
-      const tf = (x, y) => [mx < 0 ? W - x : x, my < 0 ? H - y : y];
-      rooms.forEach(([x0, y0, x1, y1, n]) => { const p = [tf(x0, y0), tf(x1, y0), tf(x1, y1), tf(x0, y1)]; b.P('DUVAR', p, true); const c = tf((x0 + x1) / 2, (y0 + y1) / 2 + (n === 'HOL' ? 0 : 20)); b.T('YAZI', c[0], c[1], 26, n); if (n !== 'HOL') { const ct = tf((x0 + x1) / 2, (y0 + y1) / 2 - 24); b.T('YAZI', ct[0], ct[1], 20, `${U.num(((x1 - x0) * (y1 - y0)) / 1e4, 1)} m²`); } });
-      doors.forEach(([hx, hy, , a0, a1]) => { const h = tf(hx, hy); const pts = arcPts(hx, hy, 90, a0, a1).map(([x, y]) => tf(x, y)); b.P('KAPI', pts); b.L('KAPI', h[0], h[1], pts[pts.length - 1][0], pts[pts.length - 1][1]); });
-      wins.forEach(([x1, y1, x2, y2]) => { const o = 12; const horiz = y1 === y2; const q = horiz ? [tf(x1, -o), tf(x2, -o), tf(x2, o), tf(x1, o)] : [tf(-o, y1), tf(o, y1), tf(o, y2), tf(-o, y2)]; b.P('PENCERE', q, true); const m = horiz ? [tf(x1, 0), tf(x2, 0)] : [tf(0, y1), tf(0, y2)]; b.L('PENCERE', m[0][0], m[0][1], m[1][0], m[1][1]); });
-      lights.forEach(([x, y]) => { const c = tf(x, y); b.O('ELEKTRİK', c[0], c[1], 16); b.L('ELEKTRİK', c[0] - 24, c[1], c[0] + 24, c[1]); b.L('ELEKTRİK', c[0], c[1] - 24, c[0], c[1] + 24); });
-      sockets.forEach(([x, y]) => { const c = tf(x, y); b.R('ELEKTRİK', c[0] - 8, c[1] - 8, c[0] + 8, c[1] + 8); });
-      const pn = tf(1270, 410); b.R('ELEKTRİK', pn[0] - 8, pn[1] - 20, pn[0] + 8, pn[1] + 20, true);
-      const rs = tf(1010, 60); b.O('TESİSAT', rs[0], rs[1], 14, true); [[[1010, 60], [1010, 200], [1180, 200]], [[1010, 60], [850, 60], [850, 25]], [[1010, 60], [1010, 330], [1250, 330]]].forEach((pl) => b.P('TESİSAT', pl.map(([x, y]) => tf(x, y))));
-      const tt = tf(1010, 100); b.T('TESİSAT', tt[0] + (mx < 0 ? -30 : 30), tt[1], 18, 'Ø32', mx < 0 ? 'r' : 'l');
+  const light = () => S().light || (V.sc && V.sc.ghost && !V.sc.img);
+  function raster(sc) {
+    const c = V.rc.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, V.rc.width, V.rc.height); if (!sc.ghost) return; const [x, y] = w2s(0, sc.bbox[3]), w = sc.bbox[2] * V.k, h = sc.bbox[3] * V.k; c.scale(V.dpr, V.dpr); c.imageSmoothingQuality = 'high'; if (sc.img) { c.drawImage(sc.img, x, y, w, h); return; }
+    c.fillStyle = '#fff'; c.fillRect(x, y, w, h); if (sc.base) c.drawImage(sc.base, x, y, w, h); const q = sc.tile; if (q) { const [a, b] = w2s(q.x, q.y); c.fillRect(a, b, q.w * V.k, q.h * V.k); c.drawImage(q.cv, a, b, q.w * V.k, q.h * V.k); }
+    clearTimeout(V.pt); V.pt = setTimeout(() => pdfTile(sc), sc.base ? 140 : 0);
+  }
+  /* PDF: tüm sayfa bir kez düşük çözünürlükte, görünen bölge ise ekran keskinliğinde çizilir */
+  async function pdfTile(sc) {
+    if (!V || V.sc !== sc || !sc.pdf) return; const { page: pg, w, h } = sc.pdf, render = async (s, ox, oy, W, H) => { const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(W)); cv.height = Math.max(1, Math.round(H)); if (sc.task) { sc.task.cancel(); } sc.task = pg.render({ canvas: cv, viewport: pg.getViewport({ scale: s, offsetX: -ox * s, offsetY: -oy * s }) }); await sc.task.promise; sc.task = null; return cv; };
+    try {
+      if (!sc.base) { sc.base = await render(Math.min(2.5, 2600 / Math.max(w, h)), 0, 0, w * Math.min(2.5, 2600 / Math.max(w, h)), h * Math.min(2.5, 2600 / Math.max(w, h))); if (V && V.sc === sc) req(true); return; }
+      const s = V.k * V.dpr; if (s <= sc.base.width / w) { sc.tile = null; return; } const a = s2w(0, 0), b = s2w(V.W, V.H), x0 = Math.max(0, a[0]), y1 = Math.min(h, a[1]), x1 = Math.min(w, b[0]), y0 = Math.max(0, b[1]); if (x1 <= x0 || y1 <= y0) return; const key = [x0, y0, x1, y1, s].map((v) => v.toFixed(2)).join(); if (sc.tile && sc.tile.key === key) return;
+      const cv = await render(s, x0, h - y1, (x1 - x0) * s, (y1 - y0) * s); sc.tile = { cv, x: x0, y: y1, w: x1 - x0, h: y1 - y0, key }; if (V && V.sc === sc) req(true);
+    } catch (e) { /* yeni istek öncekini iptal etti */ }
+  }
+  const FONT = '"Segoe UI",Roboto,Arial,sans-serif';
+  function texts(sc) {
+    const c = V.tc.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, V.tc.width, V.tc.height); if (sc.ghost) return; const k = V.k, L = light(), hx = V.W / 2 / k, hy = V.H / 2 / k, min = V.mv ? 6 : 3.4, max = V.mv ? 1500 : 9000, bars = new Map(); let n = 0, last = ''; c.lineWidth = 1;
+    for (const t of sc.texts) {
+      const px = t.h * k; if (px < 1.3 || !V.vis[t.l]) continue; const reach = Math.max(t.s.length, 4) * t.h + (t.bw || 0); if (Math.abs(t.x - V.cx) > hx + reach || Math.abs(t.y - V.cy) > hy + reach) continue; const [x, y] = w2s(t.x, t.y);
+      if (px < min) { const cl = t.c, [bx, by, w, h] = K.textBox(t), cs = Math.cos(t.r || 0), sn = Math.sin(t.r || 0), u = bx * k, v = (by + h / 2) * k; let p = bars.get(cl); if (!p) bars.set(cl, (p = new Path2D())); p.moveTo(x + cs * u - sn * v, y - sn * u - cs * v); p.lineTo(x + cs * (u + w * k) - sn * v, y - sn * (u + w * k) - cs * v); continue; }
+      if (++n > max) break; const fs = 100, s = px / 71.6, f = `${fs}px ${FONT}`; if (last !== f) { c.font = f; last = f; } const r = t.r || 0, cs = Math.cos(r) * s * V.dpr, sn = Math.sin(r) * s * V.dpr, w = t.w || 1; c.setTransform(cs * w, -sn * w, sn, cs, x * V.dpr, y * V.dpr); c.fillStyle = window.SSCadGL.css(t.c, L); c.textAlign = t.ha === 1 ? 'center' : t.ha === 2 ? 'right' : 'left'; c.textBaseline = 'alphabetic';
+      let ln = t.lines; if (t.bw) { if (!t._w) t._w = (t.lines || [t.s]).flatMap((q) => { const o = []; let b = ''; const m = ((t.bw / t.h) * 71.6) / w; q.split(' ').forEach((z) => { const y2 = b ? b + ' ' + z : z; if (b && c.measureText(y2).width > m) { o.push(b); b = z; } else b = y2; }); o.push(b); return o; }); ln = t._w; }
+      const m = ln ? ln.length : 1, lh = 119, y0 = t.va === 3 ? 71.6 : t.va === 2 ? 35.8 - ((m - 1) * lh) / 2 : -(m - 1) * lh; if (ln) ln.forEach((q, i) => c.fillText(q, 0, y0 + i * lh)); else c.fillText(t.s, 0, y0);
+    }
+    c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); c.globalAlpha = 0.45; bars.forEach((p, cl) => { c.strokeStyle = window.SSCadGL.css(cl, L); c.stroke(p); }); c.globalAlpha = 1;
+  }
+  const ACC = '#ff8a3d';
+  function overlay() {
+    const c = V.oc.getContext('2d'); c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); c.clearRect(0, 0, V.W, V.H); if (!V.sc) return; paintNotes(c, w2s, true);
+    const d = V.draft, h = V.hover && V.tool !== 'pan' ? V.hover : null;
+    if (V.box) { const [a, b] = V.box; c.setLineDash([6, 4]); c.strokeStyle = ACC; c.fillStyle = 'rgba(255,138,61,.14)'; c.lineWidth = 1.6; c.beginPath(); c.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); c.fill(); c.stroke(); c.setLineDash([]); }
+    if (d) { const p = h ? d.pts.concat([[h.x, h.y]]) : d.pts, t = V.tool === 'calib' || V.tool === 'perp' ? 'dist' : V.tool; if (t === 'angle') shape(c, { type: p.length > 2 ? 'angle' : 'chain', pts: p.slice(0, 3) }, w2s, false, true); else if (['dist', 'chain', 'area'].includes(t)) shape(c, { type: t === 'area' && p.length < 3 ? 'chain' : t, pts: p }, w2s, false, true); else if (d.mark) mark(c, d.mark, w2s); }
+    if (V.hl) { const a = (performance.now() - V.hl.t0) / 1000, r = 16 + 10 * Math.abs(Math.sin(a * 4)); c.strokeStyle = '#facc15'; c.lineWidth = 3; (V.hl.pts || []).slice(0, 1500).forEach((p) => { const [x, y] = w2s(p[0], p[1]); c.beginPath(); c.arc(x, y, V.hl.pts.length > 1 ? 9 : a < 2.5 ? r : 16, 0, 7); c.stroke(); }); (V.hl.segs || []).forEach((s) => { c.beginPath(); c.moveTo(...w2s(s[0], s[1])); c.lineTo(...w2s(s[2], s[3])); c.stroke(); }); }
+    if (h && h.k) { const [x, y] = w2s(h.x, h.y); c.strokeStyle = '#4ade80'; c.lineWidth = 2.2; c.beginPath(); if (h.k === 'end') c.rect(x - 6, y - 6, 12, 12); else if (h.k === 'mid') { c.moveTo(x, y - 8); c.lineTo(x + 8, y + 6); c.lineTo(x - 8, y + 6); c.closePath(); } else if (h.k === 'cen') c.arc(x, y, 7, 0, 7); else if (h.k === 'int') { c.moveTo(x - 7, y - 7); c.lineTo(x + 7, y + 7); c.moveTo(x + 7, y - 7); c.lineTo(x - 7, y + 7); } else if (h.k === 'perp') { c.moveTo(x - 7, y - 7); c.lineTo(x - 7, y + 7); c.lineTo(x + 7, y + 7); c.moveTo(x - 7, y); c.lineTo(x, y); c.lineTo(x, y + 7); } else { c.moveTo(x - 6, y - 7); c.lineTo(x + 6, y - 7); c.lineTo(x - 6, y + 7); c.lineTo(x + 6, y + 7); c.closePath(); } c.stroke(); }
+    if (V.aim) loupe();
+  }
+  const pill = (c, x, y, s, on) => { c.font = `650 12.5px ${FONT}`; const w = c.measureText(s).width + 16; c.fillStyle = on ? ACC : 'rgba(20,24,30,.92)'; c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - 12, w, 24, 8) : c.rect(x - w / 2, y - 12, w, 24); c.fill(); c.fillStyle = on ? '#1b0e03' : '#ffd2b0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y + 0.5); };
+  const dot = (c, p) => { c.fillStyle = ACC; c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.beginPath(); c.arc(p[0], p[1], 4.5, 0, 7); c.fill(); c.stroke(); };
+  function shape(c, m, tf, on, live) {
+    const p = m.pts.map((q) => tf(q[0], q[1])); if (!p.length) return; const v = val(m); c.strokeStyle = ACC; c.lineWidth = on ? 3.4 : 2.2; c.lineJoin = 'round'; const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (m.type === 'dist' || m.type === 'chain') { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.stroke(); p.forEach((q) => dot(c, q)); if (p.length > 1) { if (m.type === 'chain' && p.length > 2) { const e = p[p.length - 1]; if (p.length < 12) for (let i = 1; i < p.length; i++) { const z = mid(p[i - 1], p[i]); if (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) > 60) pill(c, z[0], z[1] - 14, fL(K.polyLen([m.pts[i - 1], m.pts[i]], false))); } pill(c, e[0], e[1] - 22, 'Σ ' + v.v, true); } else { const z = mid(p[0], p[1]); pill(c, z[0], z[1] - 17, v.v, on); } } }
+    else if (m.type === 'area') { c.fillStyle = 'rgba(255,138,61,.2)'; c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.closePath(); c.fill(); c.stroke(); if (live || on || p.length < 9) p.forEach((q) => dot(c, q)); const z = tf(...K.labelPoint(m.pts)), xs = p.map((q) => q[0]), wide = Math.max(...xs) - Math.min(...xs) > 46; if (wide) { if (m.name && !/^Alan \d/.test(m.name) && !live) { pill(c, z[0], z[1] - 13, m.name, on); pill(c, z[0], z[1] + 13, v.v); } else pill(c, z[0], z[1], v.v, on); } }
+    else if (m.type === 'angle') { c.beginPath(); c.moveTo(...p[0]); c.lineTo(...p[1]); c.lineTo(...p[2]); c.stroke(); p.forEach((q) => dot(c, q)); pill(c, p[1][0], p[1][1] + 22, v.v, on); }
+    else if (m.type === 'radius') { const e = tf(m.pts[0][0] + m.r, m.pts[0][1]), r = Math.abs(e[0] - p[0][0]); c.beginPath(); c.arc(p[0][0], p[0][1], r, 0, 7); c.moveTo(...p[0]); c.lineTo(...e); c.stroke(); dot(c, p[0]); pill(c, p[0][0], p[0][1] - 18, v.v, on); }
+    else if (m.type === 'count') { p.forEach((q) => { c.beginPath(); c.arc(q[0], q[1], 7, 0, 7); c.stroke(); }); pill(c, p[0][0], p[0][1] - 20, `${m.name}: ${v.v}`, on); } else { dot(c, p[0]); pill(c, p[0][0], p[0][1] - 18, v.v, on); }
+  }
+  function mark(c, m, tf) {
+    const p = m.pts.map((q) => tf(q[0], q[1])); if (!p.length) return; const col = m.col || '#ff3b30'; c.strokeStyle = c.fillStyle = col; c.lineWidth = 2.8; c.lineCap = c.lineJoin = 'round'; c.beginPath(); const a = p[0], b = p[p.length - 1];
+    if (m.type === 'pen') { p.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.stroke(); }
+    else if (m.type === 'arrow') { const t = Math.atan2(b[1] - a[1], b[0] - a[0]); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.beginPath(); c.moveTo(...b); c.lineTo(b[0] - 14 * Math.cos(t - 0.45), b[1] - 14 * Math.sin(t - 0.45)); c.lineTo(b[0] - 14 * Math.cos(t + 0.45), b[1] - 14 * Math.sin(t + 0.45)); c.closePath(); c.fill(); }
+    else if (m.type === 'rect') { c.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); c.stroke(); }
+    else if (m.type === 'cloud') { const x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]), S1 = [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]; S1.forEach(([ax, ay, bx, by]) => { const l = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(l / 18)), t = Math.atan2(by - ay, bx - ax); for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; c.moveTo(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n); c.arc(ax + (bx - ax) * f, ay + (by - ay) * f, l / n / 2, t + Math.PI, t + K.TAU); } }); c.stroke(); }
+    if (m.text) { c.font = `700 14px ${FONT}`; const w = c.measureText(m.text).width + 14, x = m.type === 'text' ? a[0] : Math.min(a[0], b[0]), y = m.type === 'text' ? a[1] : Math.min(a[1], b[1]) - 16; c.fillStyle = col; c.beginPath(); c.roundRect ? c.roundRect(x, y - 13, w, 26, 7) : c.rect(x, y - 13, w, 26); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(m.text, x + 7, y + 0.5); }
+  }
+  function paintNotes(c, tf) {
+    marks().forEach((m) => mark(c, m, tf)); if (!V.hideM) meas().forEach((m) => shape(c, m, tf, V.sel === m.id));
+    notes().forEach((n) => { const [x, y] = tf(n.x, n.y); c.fillStyle = '#facc15'; c.strokeStyle = '#1f2328'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#1f2328'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 13px ${FONT}`; c.fillText('!', x, y + 1); });
+  }
+  function loupe() {
+    const l = V.loupe, p = V.hover ? w2s(V.hover.x, V.hover.y) : V.aim, z = 2.4, r = 66, q = r / z; const px = Math.round(132 * V.dpr); if (l.width !== px) l.width = l.height = px; const c = l.getContext('2d'); c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); c.fillStyle = light() ? '#fbfbf9' : '#161b22'; c.fillRect(0, 0, 132, 132);
+    for (const s of [V.rc, V.R.canvas, V.tc, V.oc]) c.drawImage(s, (p[0] - q) * V.dpr, (p[1] - q) * V.dpr, q * 2 * V.dpr, q * 2 * V.dpr, 0, 0, 132, 132); c.strokeStyle = ACC; c.lineWidth = 1.4; c.beginPath(); c.moveTo(r, 40); c.lineTo(r, 92); c.moveTo(40, r); c.lineTo(92, r); c.stroke();
+    const left = V.aim[0] < 170 && V.aim[1] < 190; l.style.cssText = `left:${left ? V.W - 142 : 10}px!important;top:10px!important`;
+  }
+
+  /* ================= araçlar ================= */
+  const TOOLS = [
+    ['pan', 'hand', 'Gez / seç', 'Bir nesneye dokunun: uzunluğu, alanı ve katmanı görünür'], ['dist', 'ruler', 'Uzunluk', 'İki nokta seçin; köşelere kendiliğinden yapışır'], ['chain', 'chain', 'Zincir', 'Noktaları sırayla seçin, sonra Bitir'], ['room', 'room', 'Oda alanı', 'Odanın içine dokunun; duvarları kendisi bulur'], ['area', 'area', 'Alan', 'Köşeleri sırayla seçin, sonra Bitir'],
+    ['count', 'shapes', 'Say', 'Bir kolona, kapıya ya da sembole dokunun; aynılarını sayar'], ['window', 'marquee', 'Pencere', 'Sürükleyerek alan seçin; içindekilerin metrajı çıkar'], ['angle', 'angle', 'Açı', 'Üç nokta seçin; ikinci nokta köşedir'], ['radius', 'radius', 'Yarıçap', 'Bir daireye veya yaya dokunun'], ['perp', 'perp', 'Dik mesafe', 'Önce çizgiye, sonra ölçülecek noktaya dokunun'], ['coord', 'target', 'Koordinat', 'Koordinatı istenen noktaya dokunun'], ['calib', 'percent', 'Ölçekle', 'Uzunluğunu bildiğiniz iki noktayı seçin'], null,
+    ['note', 'note', 'Not', 'Notun yerine dokunun'], ['pen', 'pen', 'Kalem', 'Sürükleyerek çizin'], ['arrow', 'arrowMark', 'Ok', 'Sürükleyerek ok çizin'], ['cloud', 'cloud', 'Bulut', 'Değişen yeri sürükleyerek çevreleyin'], ['rect', 'square', 'Kutu', 'Sürükleyerek kutu çizin'], ['text', 'textT', 'Yazı', 'Yazının yerine dokunun'], ['zwin', 'zoomIn', 'Pencere yakınlaş', 'Yakınlaşılacak alanı sürükleyin']];
+  const DRAG = new Set(['window', 'pen', 'arrow', 'cloud', 'rect', 'zwin']), POINT = new Set(['dist', 'chain', 'area', 'angle', 'calib', 'coord', 'perp']), MULTI = new Set(['chain', 'area']);
+  function tool(t) { V.tool = t; V.draft = null; V.hover = null; V.box = null; V.info.innerHTML = ''; V.el.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-pressed', b.dataset.t === t); }); V.stage.classList.toggle('aim', t !== 'pan'); const x = TOOLS.find((q) => q && q[0] === t); hint(t === 'pan' ? '' : x[3]); acts(); req(); }
+  const hint = (s) => { V.hintEl.textContent = s || ''; };
+  function acts() { const n = V.draft ? V.draft.pts.length : 0, b = (a, i, l, c = '') => `<button class="btn sm ${c}" data-action="${a}">${I(i)}${l}</button>`; V.actEl.innerHTML = V.cmp ? b('dwg.cmpstep', 'chevR', 'Sonraki fark', 'primary') + b('dwg.cmpend', 'x', 'Karşılaştırmayı bitir') : V.tool === 'pan' ? '' : (n && MULTI.has(V.tool) ? b('dwg.finish', 'check', 'Bitir', 'primary') + b('dwg.back', 'undo', 'Noktayı geri al') : '') + b('dwg.cancel', 'x', n ? 'İptal' : 'Aracı kapat'); }
+  const tol = (px) => px / V.k;
+  function snapAt(sx, sy, touch) {
+    const w = s2w(sx, sy), l = V.draft && V.draft.pts[V.draft.pts.length - 1]; let p = null; if (S().snap && V.sc.ns) p = K.snap(scene(), w[0], w[1], tol(touch ? 22 : 13), V.vis, l); if (!p) p = { x: w[0], y: w[1] };
+    if ((S().ortho || V.shift) && l && V.tool !== 'angle') { if (Math.abs(p.x - l[0]) > Math.abs(p.y - l[1])) p = { x: p.x, y: l[1], k: p.k === 'near' ? '' : p.k }; else p = { x: l[0], y: p.y, k: p.k === 'near' ? '' : p.k }; } return p;
+  }
+  function finish() { const d = V.draft; if (!d) return; if (V.tool === 'chain' && d.pts.length > 1) addMeas({ type: 'chain', pts: d.pts }); else if (V.tool === 'area' && d.pts.length > 2) addMeas({ type: 'area', pts: d.pts }); else return; V.draft = null; acts(); req(); }
+  /* Duvar sayılmayacak katmanlar: aks, ölçü, yazı, tarama, tefriş oda sınırını bölmesin */
+  const SKIP = /AKS|AXIS|GRID|ÖLÇ|OLCU|DIM|YAZI|TEXT|TARAMA|HATCH|TEFR|MOB|FURN|DONATI|KOT|ANTET|PENCERE.?ÖLÇ|ELEKTR|TESİSAT|TESISAT/i;
+  const wallVis = () => V.vis.map((v, i) => (v && !K.like(SKIP, scene().layers[i].name) ? 1 : 0));
+  function room(x, y, quiet) {
+    const sc = scene(), k = unit(), size = k ? 8 / k : V.W / V.k / 3, r = K.region(sc, x, y, size, sc.ghost ? V.vis : wallVis(), { gaps: k ? [0.02 / k, 0.15 / k, 1.2 / k] : [size / 400] });
+    if (!r || r.err) { if (!quiet) ui.toast(r && r.err === 'many' ? 'Bu bölge çok kalabalık. Yakınlaşın veya gereksiz katmanları kapatın.' : V.sc.ns ? 'Kapalı bir oda bulunamadı. Duvar katmanı açık mı bakın ya da “Alan” aracıyla köşeleri seçin.' : 'Bu çizim fotoğraf gibi; duvarlar tanınamıyor. “Alan” aracıyla köşeleri seçin.', 'warn'); return null; }
+    const inn = sc.texts.filter((t) => K.inside(t.x, t.y, r.pts)), nm = inn.find((t) => K.RE.room.test(K.up(t.s)) && t.s.length < 34), m2 = inn.map((t) => K.up(t.s).match(K.RE.m2)).find(Boolean); r.name = nm ? nm.s.replace(K.RE.m2, '').trim() : ''; r.text = m2 ? parseFloat(m2[1].replace(',', '.')) : 0; return r;
+  }
+  const centerOf = (sc, e) => { const s = K.entSegs(sc, e); if (!s.length) return null; let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; s.forEach((q) => { x0 = Math.min(x0, q[0], q[2]); x1 = Math.max(x1, q[0], q[2]); y0 = Math.min(y0, q[1], q[3]); y1 = Math.max(y1, q[1], q[3]); }); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+  /* Seçilen nesnenin benzerleri: aynı blok, aynı yazı ya da aynı katmanda aynı ölçüdeki şekil */
+  function alike(o) {
+    const sc = scene(); if (o.t) { const p = sc.texts.filter((t) => V.vis[t.l] && t.s === o.t.s).map((t) => [t.x, t.y]); return { name: `“${o.t.s.slice(0, 24)}”`, pts: p }; } if (o.block) { const b = sc.blocks.indexOf(o.block); return { name: o.block, pts: sc.ins.filter((q) => q.b === b && V.vis[q.l]).map((q) => [q.x, q.y]) }; }
+    const E = sc.ents, l = E.l[o.e], pts = [], eq = (a, b) => Math.abs(a - b) <= 0.006 * Math.max(a, b, 1e-9); for (let e = 0; e < E.t.length; e++) if (E.l[e] === l && E.t[e] === o.type && eq(E.len[e], o.len) && eq(E.a[e], o.area)) { const c = centerOf(sc, e); if (c && !pts.some((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < tol(0.5))) pts.push(c); if (pts.length > 3000) break; } return { name: `${o.layer} (${o.name.toLocaleLowerCase('tr')})`, pts };
+  }
+  function click(sx, sy, touch) {
+    const w = s2w(sx, sy), t = V.tool, sc = scene();
+    if (V.cmp && t !== 'pan') return; if (t === 'pan') return select(sx, sy, touch);
+    if (t === 'room') { const r = room(w[0], w[1]); if (r) { const m = addMeas({ type: 'area', pts: r.pts }, r.name || `Oda ${(V.d.meas || []).filter((x) => /^Oda \d/.test(x.name)).length + 1}`), v = val(m); hint(`${m.name}: ${v.v}${r.text ? ` · çizimde ${U.num(r.text, 2)} m² yazıyor` : ''}${r.gap ? ' · açık kalan aralık kapatılarak ölçüldü' : ''}`); } return; }
+    if (t === 'count') { const o = K.pick(sc, w[0], w[1], tol(touch ? 20 : 10), V.vis); if (!o) return ui.toast('Burada nesne yok; çizginin üzerine dokunun', 'warn'); const a = alike(o); if (a.pts.length) addMeas({ type: 'count', pts: a.pts.slice(0, 400), n: a.pts.length }, a.name); return; }
+    if (t === 'radius') { const o = K.pick(sc, w[0], w[1], tol(touch ? 20 : 10), V.vis); if (!o || !o.r) return ui.toast('Daire veya yay bulunamadı', 'warn'); addMeas({ type: 'radius', pts: [[o.cx, o.cy]], r: o.r }); return; }
+    if (t === 'note' || t === 'text') { ui.form({ title: t === 'note' ? 'Çizime Not Ekle' : 'Çizime Yazı Ekle', cls: 'small', fields: [{ name: 'text', label: t === 'note' ? 'Not' : 'Yazı', type: t === 'note' ? 'textarea' : 'text', required: true, rows: 3, placeholder: 'ör. Bu aksta kolon kesiti değişti' }], onSubmit(v) { if (t === 'text') addMark({ type: 'text', pts: [w], text: v.text }); else { (V.d.notes = V.d.notes || []).push({ id: U.id('n'), x: w[0], y: w[1], text: v.text, pg: page(V.d) }); save(); panel('meas'); req(); } } }); return; }
+    const p = snapAt(sx, sy, touch), q = [p.x, p.y]; if (t === 'coord') { addMeas({ type: 'coord', pts: [q] }); return; }
+    if (t === 'perp') { if (!V.draft) { let b = null, bd = tol(touch ? 22 : 13); K.query(sc, [w[0] - bd, w[1] - bd, w[0] + bd, w[1] + bd], V.vis, (i, a, b2, c, d) => { const g = K.segDist(w[0], w[1], a, b2, c, d); if (g[0] < bd) { bd = g[0]; b = [a, b2, c, d]; } }); if (!b) return ui.toast('Önce bir çizgiye dokunun', 'warn'); V.draft = { pts: [], line: b }; V.hl = { segs: [b], t0: performance.now() }; hint('Şimdi ölçülecek noktaya dokunun'); } else { const [a, b, c, d] = V.draft.line, L = (c - a) ** 2 + (d - b) ** 2, f = ((q[0] - a) * (c - a) + (q[1] - b) * (d - b)) / L; addMeas({ type: 'dist', pts: [q, [a + (c - a) * f, b + (d - b) * f]] }, 'Dik mesafe'); tool('perp'); } req(); return; }
+    const d = (V.draft = V.draft || { pts: [] }), f = d.pts[0]; if (MULTI.has(t) && f && d.pts.length > 2 && Math.hypot(w2s(...f)[0] - sx, w2s(...f)[1] - sy) < 14) return finish(); const l = d.pts[d.pts.length - 1]; if (l && Math.hypot(l[0] - q[0], l[1] - q[1]) < tol(1)) return; d.pts.push(q);
+    if (t === 'dist' && d.pts.length === 2) { addMeas({ type: 'dist', pts: d.pts }); V.draft = null; } else if (t === 'angle' && d.pts.length === 3) { addMeas({ type: 'angle', pts: d.pts }); V.draft = null; } else if (t === 'calib' && d.pts.length === 2) { const u = K.polyLen(d.pts, false); V.draft = null; calib(u); } acts(); req();
+  }
+  function calib(u) { ui.form({ title: 'Gerçek Uzunluğu Girin', cls: 'small', fields: [{ type: 'html', html: `<p class="sub">Seçtiğiniz iki nokta arası şu an <b>${fL(u)}</b> görünüyor. Doğrusunu yazın; bütün ölçümler buna göre düzelir.</p>` }, { name: 'len', label: 'Gerçek uzunluk (metre)', type: 'number', required: true, min: 0.001, step: 'any' }], onSubmit(v) { setUnit(v.len / u); tool('pan'); } }); }
+  function setUnit(k) { V.d.unitToM = k; save(); panel(); hud(); req(); ui.toast('Ölçek ayarlandı'); }
+  const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
+  function select(sx, sy, touch) {
+    const near = (x, y) => { const [a, b] = w2s(x, y); return Math.hypot(a - sx, b - sy) < 16; }, n = notes().find((q) => near(q.x, q.y)); if (n) return note(n); const w = s2w(sx, sy), hit = meas().find((m) => (m.type === 'area' ? false : m.pts.some((p) => near(p[0], p[1])))); V.sel = hit ? hit.id : ''; if (hit) { S().tab = 'meas'; panel(); req(); return; }
+    const o = K.pick(scene(), w[0], w[1], tol(touch ? 18 : 9), V.vis); V.pick = o; if (!o) { V.info.innerHTML = ''; V.hl = null; req(); return; }
+    V.hl = { t0: performance.now(), segs: o.e >= 0 ? K.entSegs(scene(), o.e).slice(0, 4000) : null, pts: o.t ? [[o.t.x, o.t.y]] : null }; const s = V.hl.segs, dx = o.type === K.T.LINE && s && s[0] ? s[0] : null, hatch = o.type === K.T.HATCH || o.type === K.T.SOLID;
+    V.info.innerHTML = `<button class="cad-b cad-x" data-action="dwg.infox" aria-label="Kapat">${I('x')}</button><h4>${esc(o.t ? o.t.s : o.block ? 'Blok: ' + o.block : o.name)}</h4><dl>${row('Katman', esc(o.layer))}${o.t ? row('Yazı yüksekliği', fL(o.t.h)) : ''}${!hatch && o.len ? row(o.area ? 'Çevre' : 'Uzunluk', fL(o.len)) : ''}${o.area ? row('Alan', fA(o.area)) : ''}${o.r ? row('Yarıçap / çap', `${fL(o.r)} / ${fL(o.r * 2)}`) : ''}${dx ? row('Yatay / düşey', `${fL(Math.abs(dx[2] - dx[0]))} / ${fL(Math.abs(dx[3] - dx[1]))}`) : ''}</dl>
+      <div class="row wrap">${o.len || o.area ? `<button class="btn sm primary" data-action="dwg.keepobj">${I('check')}Ölçümlere ekle</button>` : ''}<button class="btn sm" data-action="dwg.alike">Aynılarını say</button>${scene().layers.length > 1 ? `<button class="btn sm" data-action="dwg.hidelayer" data-l="${esc(o.layer)}">Katmanı gizle</button><button class="btn sm" data-action="dwg.solo" data-l="${esc(o.layer)}">Yalnız bu katman</button>` : ''}</div>`; req();
+  }
+  function note(n) { ui.sheet({ title: 'Çizim Notu', cls: 'small', noFocus: true, body: `<p style="white-space:pre-line">${esc(n.text)}</p>`, footer: `<button class="btn danger-ghost" id="nDel">${I('trash')}Notu sil</button><button class="btn" data-action="todo.new" data-preset="${esc(JSON.stringify({ title: n.text.slice(0, 90), projectId: V.d.projectId, note: 'Çizim: ' + V.d.name }))}">${I('check')}Göreve çevir</button>`, mount: (b, a) => a.el.querySelector('#nDel').addEventListener('click', () => { V.d.notes = V.d.notes.filter((x) => x.id !== n.id); save(); a.close(); panel(); req(); }) }); }
+  function dragEnd(a, b) {
+    const t = V.tool, p = s2w(...a), q = s2w(...b), bx = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; V.box = null; if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 12) { V.draft = null; req(); return; }
+    if (t === 'zwin') { zoomBox(bx, 1); tool('pan'); } else if (t === 'window') windowSheet(bx); else if (V.draft && V.draft.mark) { const m = V.draft.mark; V.draft = null; addMark(m); } req();
+  }
+  function windowSheet(bx) {
+    const r = K.windowSum(scene(), bx, V.vis), k = unit() || 1, bl = Object.entries(r.blocks).sort((a, b) => b[1] - a[1]); if (!r.ents.length && !bl.length) return ui.toast('Pencerenin içinde tamamı kalan nesne yok', 'warn'); const def = { title: 'Pencere Metrajı', project: pname(), meta: [['Çizim', V.d.name]], sections: [{ heading: 'Katmanlara göre', cols: [{ h: 'Katman' }, { h: 'Nesne', num: 1 }, { h: 'Uzunluk (m)', num: 1 }, { h: 'Kapalı alan (m²)', num: 1 }], rows: r.layers.map((l) => [l.layer, l.n, +(l.len * k).toFixed(2), +(l.area * k * k).toFixed(2)]), note: 'Yalnızca tamamı pencere içinde kalan nesneler sayılır.' }].concat(bl.length ? [{ heading: 'Bloklar', cols: [{ h: 'Blok' }, { h: 'Adet', num: 1 }], rows: bl }] : []) }; V.def = def;
+    ui.sheet({ title: 'Pencere Metrajı', noFocus: true, body: `<p class="sub">Tamamı pencere içinde kalan <b>${U.num(r.ents.length)}</b> nesne.</p>${ui.table({ cols: [{ h: 'Katman', c: (l) => esc(l.layer) }, { h: 'Adet', cls: 'r', c: (l) => U.num(l.n) }, { h: 'Uzunluk', cls: 'r', c: (l) => fL(l.len) }, { h: 'Alan', cls: 'r', c: (l) => (l.area ? fA(l.area) : '') }], rows: r.layers.slice(0, 60) })}${bl.length ? `<h4>Bloklar</h4>${ui.table({ cols: [{ h: 'Blok', c: (b) => esc(b[0]) }, { h: 'Adet', cls: 'r', c: (b) => U.num(b[1]) }], rows: bl.slice(0, 60) })}` : ''}`, footer: `<button class="btn" data-action="dwg.def" data-f="pdf">${I('printer')}PDF</button><button class="btn primary" data-action="dwg.def" data-f="xlsx">${I('sheet')}Excel</button>` });
+  }
+
+  /* ================= işaretçi ================= */
+  function bind(hit) {
+    const pos = (e) => { const r = hit.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, P = new Map(); let pin = null, start = null, mode = '';
+    hit.addEventListener('contextmenu', (e) => { e.preventDefault(); if (V.draft && MULTI.has(V.tool)) finish(); else if (V.draft) { V.draft = null; acts(); req(); } });
+    hit.addEventListener('pointerdown', (e) => {
+      if (!V.sc) return; hit.setPointerCapture(e.pointerId); const p = pos(e), touch = e.pointerType !== 'mouse'; P.set(e.pointerId, p); V.anim = null; V.find.innerHTML = '';
+      if (P.size === 2) { const [a, b] = [...P.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: V.k, w: s2w((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }; mode = 'pinch'; V.aim = null; V.box = null; V.loupe.classList.remove('on'); if (V.draft && V.draft.mark) V.draft = null; pushHist(); return; }
+      start = { p, t: performance.now(), touch }; if (e.button === 1) { mode = 'pan'; pushHist(); e.preventDefault(); return; } if (e.button === 2) { mode = ''; return; }
+      if (DRAG.has(V.tool)) { mode = 'drag'; if (V.tool === 'window' || V.tool === 'zwin') V.box = [p, p]; else V.draft = { pts: [], mark: { type: V.tool, pts: [s2w(...p)] } }; }
+      else if (touch && POINT.has(V.tool)) { mode = 'aim'; V.aim = p; V.hover = snapAt(...p, true); V.loupe.classList.add('on'); req(); } else mode = 'tap';
     });
-    [0, 1300, 1700, 3000].forEach((x) => [0, 850, 1700].forEach((y) => b.R('KOLON', x - 20, y - 20, x + 20, y + 20, true)));
-    axesAndDims(b, W, H, true);
-    b.T('YAZI', 0, -760, 78, 'A BLOK — TİP KAT PLANI (MİMARİ)', 'l'); b.T('YAZI', 0, -870, 38, 'Sakarya Vadi Konutları · 3 Blok 48 Daire · Ölçek 1/100 · Kat kotu +3.00 m', 'l');
-    b.O('YAZI', 3350, 1400, 90); b.L('YAZI', 3350, 1330, 3350, 1480); b.L('YAZI', 3350, 1480, 3310, 1400); b.L('YAZI', 3350, 1480, 3390, 1400); b.T('YAZI', 3350, 1530, 40, 'K');
-    return finishScene(b.E, 0.01);
-  }
-  function buildStruct() {
-    const b = builder(), W = 3000, H = 1700, xs = [0, 1300, 1700, 3000], ys = [0, 850, 1700];
-    ys.forEach((y, j) => { b.L('KİRİŞ', 0, y - 15, W, y - 15); b.L('KİRİŞ', 0, y + 15, W, y + 15); b.T('YAZI', 650, y + 45, 24, `K${j + 1}01  30/60`); b.T('YAZI', 2350, y + 45, 24, `K${j + 1}02  30/60`); });
-    xs.forEach((x, i) => { b.L('KİRİŞ', x - 15, 0, x - 15, H); b.L('KİRİŞ', x + 15, 0, x + 15, H); b.T('YAZI', x + 40, 420, 22, `K${i + 4}01  25/60`, 'l'); });
-    let n = 1; xs.forEach((x) => ys.forEach((y) => { b.R('KOLON', x - 35, y - 35, x + 35, y + 35, true); b.T('YAZI', x + 55, y - 60, 22, `S${n++}  70x70`, 'l'); }));
-    b.R('PERDE', 1280, 400, 1305, 1300, true); b.R('PERDE', 1695, 400, 1720, 1300, true); b.R('PERDE', 1280, 400, 1720, 425, true); b.R('PERDE', 1280, 1275, 1720, 1300, true); b.T('YAZI', 1500, 1340, 26, 'P1 — ÇEKİRDEK PERDESİ  t=25');
-    [[0, 0, 1300, 850], [1700, 0, 3000, 850], [0, 850, 1300, 1700], [1700, 850, 3000, 1700]].forEach(([x0, y0, x1, y1], i) => { b.T('DÖŞEME', (x0 + x1) / 2, (y0 + y1) / 2, 44, `D${101 + i}`); b.T('DÖŞEME', (x0 + x1) / 2, (y0 + y1) / 2 - 56, 26, 'h = 16 cm  (Ø10/15 çift hasır)'); });
-    b.R('DÖŞEME', 1320, 520, 1680, 980); b.L('DÖŞEME', 1320, 520, 1680, 980); b.L('DÖŞEME', 1320, 980, 1680, 520); b.T('DÖŞEME', 1500, 1010, 24, 'MERDİVEN BOŞLUĞU');
-    b.R('DÖŞEME', 1320, 1080, 1680, 1430); b.L('DÖŞEME', 1320, 1080, 1680, 1430); b.L('DÖŞEME', 1320, 1430, 1680, 1080); b.T('DÖŞEME', 1500, 1460, 24, 'ASANSÖR BOŞLUĞU');
-    [[300, -140, 900, 0], [2100, -140, 2700, 0], [300, H, 900, H + 140], [2100, H, 2700, H + 140]].forEach(([x0, y0, x1, y1], i) => { b.R('BALKON', x0, y0, x1, y1); b.T('BALKON', (x0 + x1) / 2, (y0 + y1) / 2, 24, `BALKON PLAĞI B${i + 1}  h=14`); });
-    axesAndDims(b, W, H, true);
-    b.T('YAZI', 0, -760, 78, 'A BLOK — KOLON / KİRİŞ KALIP PLANI (STATİK)', 'l'); b.T('YAZI', 0, -870, 38, 'Sakarya Vadi Konutları · Beton C30/37 · Donatı B500C · Ölçek 1/100', 'l');
-    return finishScene(b.E, 0.01);
-  }
-  function finishScene(ents, unitToM, layersMeta) {
-    const layers = {}; let x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18; const snap = [];
-    const ex = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
-    ents.forEach((e) => {
-      const ly = (layers[e.l] = layers[e.l] || Object.assign({ n: e.l, c: '#cbd5e1', c2: '#222', w: 1 }, (layersMeta || LS)[e.l], { count: 0, vis: true })); ly.count++;
-      if (e.t === 'l') { ex(e.p[0], e.p[1]); ex(e.p[2], e.p[3]); snap.push([e.p[0], e.p[1]], [e.p[2], e.p[3]]); }
-      else if (e.t === 'p') e.p.forEach((q) => { ex(q[0], q[1]); snap.push(q); });
-      else if (e.t === 'c' || e.t === 'a') { ex(e.x - e.r, e.y - e.r); ex(e.x + e.r, e.y + e.r); snap.push([e.x, e.y]); }
-      else if (e.t === 't') ex(e.x, e.y);
+    hit.addEventListener('pointermove', (e) => {
+      if (!V.sc) return; const p = pos(e); V.shift = e.shiftKey; if (P.has(e.pointerId)) { const o = P.get(e.pointerId); P.set(e.pointerId, p);
+        if (mode === 'pinch' && P.size === 2) { const [a, b] = [...P.values()], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; V.k = lim((pin.k * Math.hypot(a[0] - b[0], a[1] - b[1])) / pin.d); V.cx = pin.w[0] - (x - V.W / 2) / V.k; V.cy = pin.w[1] + (y - V.H / 2) / V.k; moving(); hud(); req(true); return; }
+        if (mode === 'tap' && Math.hypot(p[0] - start.p[0], p[1] - start.p[1]) > 6) { mode = 'pan'; pushHist(); V.stage.classList.add('panning'); } if (mode === 'pan') { V.cx -= (p[0] - o[0]) / V.k; V.cy += (p[1] - o[1]) / V.k; moving(); req(true); return; }
+        if (mode === 'aim') { V.aim = p; V.hover = snapAt(...p, true); hud(p); req(); return; } if (mode === 'drag') { if (V.box) V.box = [V.box[0], p]; else if (V.draft) { const m = V.draft.mark, w = s2w(...p); if (m.type === 'pen') { const l = w2s(...m.pts[m.pts.length - 1]); if (Math.hypot(l[0] - p[0], l[1] - p[1]) > 3) m.pts.push(w); } else m.pts[1] = w; } req(); return; } }
+      if (e.pointerType === 'mouse') { hud(p); if (POINT.has(V.tool)) { V.hover = snapAt(...p); req(); } }
     });
-    return { ents, layers, bbox: [x0, y0, x1, y1], snap, unitToM };
+    const up = (e) => { if (!P.has(e.pointerId)) return; const p = pos(e); P.delete(e.pointerId); V.stage.classList.remove('panning'); if (e.type === 'pointercancel') { mode = ''; V.aim = null; V.box = null; V.loupe.classList.remove('on'); req(); return; } if (mode === 'pinch') { if (!P.size) mode = ''; return; } const m = mode; mode = ''; if (m === 'aim') { V.loupe.classList.remove('on'); click(...p, true); V.aim = null; V.hover = null; req(); } else if (m === 'tap') click(...start.p, start.touch); else if (m === 'drag') dragEnd(start.p, p); };
+    hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up); hit.addEventListener('pointerleave', () => { if (!P.size) { V.hover = null; req(); } }); hit.addEventListener('dblclick', () => { if (MULTI.has(V.tool)) finish(); else if (V.tool === 'pan') zoomAt(2, ...(start ? start.p : [V.W / 2, V.H / 2])); });
+    hit.addEventListener('wheel', (e) => { e.preventDefault(); if (!V.sc) return; if (!V.mv) pushHist(); zoomAt(Math.exp(-U.clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0018), ...pos(e)); hud(pos(e)); }, { passive: false });
+  }
+  function hud(p) { if (!V || !V.sc) return; const k = unit(), w = p ? s2w(...p) : null, d = V.d; V.hudEl.textContent = `${w ? (k ? `X ${U.num(w[0] * k, 2)}  Y ${U.num(w[1] * k, 2)} m · ` : `X ${U.num(w[0], 0)}  Y ${U.num(w[1], 0)} · `) : ''}${k ? (d.kind === 'pdf' ? `Ölçek 1/${U.num(k / 0.000352778, 0)}` : k === 0.001 ? 'Birim: mm' : k === 0.01 ? 'Birim: cm' : k === 1 ? 'Birim: m' : 'Ölçek ayarlı') : 'Ölçek ayarlanmadı'}`; }
+  function key(e) {
+    if (!V || !V.el.isConnected || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('.layer.open')) return; const k = e.key; if (k === 'Shift') { V.shift = true; return; }
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); undo(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'Escape') { if (V.draft) { V.draft = null; acts(); req(); } else if (V.tool !== 'pan') tool('pan'); else if (V.el.classList.contains('full')) SS.actions['dwg.full'](); else { V.info.innerHTML = ''; V.hl = null; req(); } } else if (k === 'Enter') finish(); else if (k === '+' || k === '=') zoomAt(1.3); else if (k === '-') zoomAt(1 / 1.3); else if (k === '0') fit(); else if (k === 'Backspace') back();
+    else { const m = { u: 'dist', z: 'chain', o: 'room', a: 'area', s: 'count' }[k.toLowerCase()]; if (m) tool(m); }
+  }
+  const back = () => { if (V.draft && V.draft.pts.length) { V.draft.pts.pop(); if (!V.draft.pts.length) V.draft = null; acts(); req(); } };
+  const undo = () => { if (V.draft) return back(); const u = V.undo.pop(); if (!u) return ui.toast('Geri alınacak ölçüm yok', 'info'); V.d[u[0]] = (V.d[u[0]] || []).filter((x) => x.id !== u[1]); save(); panel(); req(); };
+
+  /* ================= yan panel ================= */
+  const pname = () => { const p = SS.D.projects.find((x) => x.id === V.d.projectId); return p ? p.name : ''; };
+  const KI = { builtin: 'layers', dxf: 'ruler', cad: 'ruler', image: 'image', pdf: 'file' }, KN = { builtin: 'örnek', dxf: 'DXF', cad: 'DWG', image: 'Görsel', pdf: 'PDF' }, kn = (d) => (d.kind === 'cad' ? (d.ext || 'dwg').toUpperCase() : KN[d.kind]);
+  const TABS = [['list', 'Çizimler'], ['layers', 'Katmanlar'], ['meas', 'Ölçümler'], ['ai', 'Asistan']];
+  function panel(tab) {
+    if (!V) return; const s = S(); if (tab && s.tab !== 'ai') s.tab = tab; V.el.classList.toggle('pn', !!s.panel); const b = V.pb; V.el.querySelectorAll('[data-tab]').forEach((x) => { x.classList.toggle('on', x.dataset.tab === s.tab); x.setAttribute('aria-selected', x.dataset.tab === s.tab); }); if (!s.panel) return;
+    if (s.tab === 'ai') { SS.dwg.ai(b); return; } b.classList.remove('ai'); const y = b.scrollTop; b.innerHTML = { list: pList, layers: pLayers, meas: pMeas }[s.tab](); b.scrollTop = y;
+  }
+  const pList = () => { const l = drawings(), vec = l.filter((x) => x.id !== V.d.id && ['cad', 'dxf', 'builtin'].includes(x.kind)); return `<button class="btn primary" data-action="dwg.upload">${I('upload')}Çizim yükle</button>${l.map((x) => `<button class="cad-it ${x.id === V.d.id ? 'on' : ''}" data-action="dwg.pick" data-id="${x.id}">${I(KI[x.kind] || 'file')}<span class="grow"><b>${esc(x.name)}</b><small>${esc(x.discipline || 'Genel')} · ${kn(x)} · ${U.fmtDate(x.date)}</small></span></button>`).join('')}<h4>Bu çizim</h4><button class="btn" data-action="dwg.unit">${I('percent')}Ölçek ve birim</button>${vec.length && !V.sc?.ghost ? `<button class="btn" data-action="dwg.compare">${I('compare')}Başka sürümle karşılaştır</button>` : ''}<button class="btn" data-action="dwg.edit">${I('edit')}Adını düzenle</button><button class="btn danger-ghost" data-action="dwg.del" data-id="${V.d.id}">${I('trash')}Çizimi sil</button>`; };
+  function pLayers() {
+    const sc = scene(); if (!sc) return ''; if (sc.layers.length < 2) return '<p class="sub">Bu çizimde ayrı katman yok. Katmanlar DWG ve DXF dosyalarında görünür.</p>'; const f = K.up(V.lf || '');
+    return `<input class="input" id="cadLf" placeholder="Katman ara" value="${esc(V.lf || '')}" aria-label="Katman ara"><div class="row wrap"><button class="btn sm" data-action="dwg.lall" data-v="1">${I('eye')}Hepsini aç</button><button class="btn sm" data-action="dwg.lall" data-v="0">${I('eyeOff')}Hepsini kapat</button><button class="btn sm" data-action="dwg.lreset">Dosyadaki hâli</button></div><div>${sc.layers.map((l, i) => ({ l, i })).filter(({ l }) => l.count && (!f || K.up(l.name).includes(f))).sort((a, b) => a.l.name.localeCompare(b.l.name, 'tr', { numeric: true })).map(({ l, i }) => `<div class="cad-ly"><label title="${esc(l.name)}"><input type="checkbox" data-action="dwg.layer" data-i="${i}" ${V.vis[i] ? 'checked' : ''}><i style="background:${window.SSCadGL.css(l.col >>> 0, light())}"></i><span>${esc(l.name)}</span><small>${U.num(l.count)}</small></label><button data-action="dwg.solo" data-l="${esc(l.name)}">Yalnız</button><button data-action="dwg.lsum" data-i="${i}" aria-label="${esc(l.name)} metrajı">Σ</button></div>`).join('')}</div>`;
+  }
+  function pMeas() {
+    const m = meas(), k = marks(), n = notes(), v = m.map(val), A = U.sum(m.map((x, i) => (x.type === 'area' ? v[i].A : 0)), (x) => x), L = U.sum(m.map((x, i) => (x.type === 'dist' || x.type === 'chain' ? v[i].L : 0)), (x) => x); if (!m.length && !k.length && !n.length) return `<p class="sub">Henüz ölçüm yok. Soldaki araçlardan <b>Uzunluk</b> veya <b>Oda alanı</b> ile başlayın. Ölçümler çizimle birlikte saklanır.</p>`;
+    const del = (c, id) => `<span class="cad-b" role="button" tabindex="0" data-action="dwg.mdel" data-c="${c}" data-id="${id}" aria-label="Sil">${I('trash')}</span>`;
+    return `${m.length ? `<div class="row wrap"><button class="btn sm" data-action="dwg.report" data-f="xlsx">${I('sheet')}Excel</button><button class="btn sm" data-action="dwg.report" data-f="pdf">${I('printer')}PDF</button><button class="btn sm" data-action="dwg.mhide">${I(V.hideM ? 'eye' : 'eyeOff')}${V.hideM ? 'Göster' : 'Gizle'}</button><button class="btn sm danger-ghost" data-action="dwg.clear">Temizle</button></div>${unit() && (A || L) ? `<p class="sub">Toplam ${[A ? `alan <b>${U.num(A, 2)} m²</b>` : '', L ? `uzunluk <b>${U.num(L, 2)} m</b>` : ''].filter(Boolean).join(', ')}</p>` : ''}` : ''}
+      ${m.map((x, i) => `<div class="cad-it ${V.sel === x.id ? 'on' : ''}" role="button" tabindex="0" data-action="dwg.mgo" data-id="${x.id}">${I(MI[x.type])}<span class="grow"><b data-action="dwg.mname" data-id="${x.id}" title="Adını değiştir">${esc(x.name)}</b><small>${v[i].sub || MT[x.type]}</small></span><strong>${v[i].v}</strong>${del('meas', x.id)}</div>`).join('')}
+      ${n.length ? `<h4>Notlar</h4>${n.map((x) => `<div class="cad-it" role="button" tabindex="0" data-action="dwg.ngo" data-id="${x.id}">${I('note')}<span class="grow"><b>${esc(x.text.slice(0, 90))}</b></span>${del('notes', x.id)}</div>`).join('')}` : ''}${k.length ? `<h4>İşaretler</h4>${k.map((x) => `<div class="cad-it" role="button" tabindex="0" data-action="dwg.kgo" data-id="${x.id}">${I({ pen: 'pen', arrow: 'arrowMark', cloud: 'cloud', rect: 'square', text: 'textT' }[x.type])}<span class="grow"><b>${esc(x.text || { pen: 'Kalem', arrow: 'Ok', cloud: 'Revizyon bulutu', rect: 'Kutu' }[x.type] || 'Yazı')}</b></span>${del('marks', x.id)}</div>`).join('')}` : ''}`;
   }
 
-  /* ---------------- DXF ayrıştırıcı (LINE, LWPOLYLINE, POLYLINE, CIRCLE, ARC, TEXT, MTEXT) ---------------- */
-  const ACI = { 1: ['#ff4d4d', '#c00000'], 2: ['#ffe14d', '#9a7d00'], 3: ['#4dff88', '#008a3e'], 4: ['#4dffff', '#007f8a'], 5: ['#4d79ff', '#1f3fbf'], 6: ['#ff4dff', '#a000a0'], 7: ['#ffffff', '#111111'], 8: ['#9a9a9a', '#666666'], 9: ['#c0c0c0', '#888888'] };
-  function parseDXF(text) {
-    const ln = text.split(/\r?\n/), pr = []; for (let i = 0; i + 1 < ln.length; i += 2) pr.push([parseInt(ln[i], 10), ln[i + 1].trim()]);
-    const ents = [], layerMeta = {}, skipped = {}; let units = 0, sec = '', i = 0;
-    while (i < pr.length) {
-      const [c, v] = pr[i];
-      if (c === 0 && v === 'SECTION') { sec = pr[i + 1][1]; i += 2; continue; }
-      if (c === 0 && v === 'ENDSEC') { sec = ''; i++; continue; }
-      if (sec === 'HEADER' && c === 9 && v === '$INSUNITS') { units = parseInt(pr[i + 1][1], 10) || 0; i += 2; continue; }
-      if (sec === 'TABLES' && c === 0 && v === 'LAYER') { let j = i + 1, name = '', col = 7; for (; j < pr.length && pr[j][0] !== 0; j++) { if (pr[j][0] === 2) name = pr[j][1]; if (pr[j][0] === 62) col = Math.abs(parseInt(pr[j][1], 10)); } const a = ACI[col] || ['#cbd5e1', '#333']; layerMeta[name] = { n: name, c: a[0], c2: a[1], w: 1 }; i = j; continue; }
-      if (sec === 'ENTITIES' && c === 0) {
-        let j = i + 1; const g = []; for (; j < pr.length && pr[j][0] !== 0; j++) g.push(pr[j]);
-        const get = (code, d) => { const f = g.find((x) => x[0] === code); return f ? f[1] : d; }, num = (code, d = 0) => parseFloat(get(code, d)), layer = get(8, '0');
-        const col = get(62, null) ? (ACI[Math.abs(parseInt(get(62), 10))] || null) : null; const base = (o) => { if (col) o.col = col; o.l = layer; return o; };
-        if (v === 'LINE') ents.push(base({ t: 'l', p: [num(10), num(20), num(11), num(21)] }));
-        else if (v === 'LWPOLYLINE') { const pts = []; let cx = null; g.forEach(([code, val]) => { if (code === 10) cx = parseFloat(val); else if (code === 20 && cx != null) { pts.push([cx, parseFloat(val)]); cx = null; } }); ents.push(base({ t: 'p', p: pts, c: (parseInt(get(70, 0), 10) & 1) === 1 })); }
-        else if (v === 'POLYLINE') { const closed = (parseInt(get(70, 0), 10) & 1) === 1, pts = []; let k = j; while (k < pr.length && !(pr[k][0] === 0 && pr[k][1] === 'SEQEND')) { if (pr[k][0] === 0 && pr[k][1] === 'VERTEX') { let x = 0, y = 0, m = k + 1; for (; m < pr.length && pr[m][0] !== 0; m++) { if (pr[m][0] === 10) x = parseFloat(pr[m][1]); if (pr[m][0] === 20) y = parseFloat(pr[m][1]); } pts.push([x, y]); k = m; } else k++; } ents.push(base({ t: 'p', p: pts, c: closed })); j = k; }
-        else if (v === 'CIRCLE') ents.push(base({ t: 'c', x: num(10), y: num(20), r: num(40) }));
-        else if (v === 'ARC') { let a0 = num(50), a1 = num(51); if (a1 < a0) a1 += 360; ents.push(base({ t: 'a', x: num(10), y: num(20), r: num(40), a0: (a0 * Math.PI) / 180, a1: (a1 * Math.PI) / 180 })); }
-        else if (v === 'TEXT' || v === 'MTEXT') { const s = get(1, '').replace(/\\P/g, ' ').replace(/\{?\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, ''); if (s) ents.push(base({ t: 't', x: num(10), y: num(20), h: num(40, 10) || 10, s, a: 'l' })); }
-        else if (!['VERTEX', 'SEQEND', 'ATTRIB'].includes(v)) skipped[v] = (skipped[v] || 0) + 1;
-        i = j; continue;
-      }
-      i++;
-    }
-    const sc = finishScene(ents, null, layerMeta); const w = sc.bbox[2] - sc.bbox[0];
-    const known = { 4: 0.001, 5: 0.01, 6: 1, 1: 0.0254, 2: 0.3048, 3: 1609.344, 14: 10, 13: 1e-6, 12: 1e-9 };
-    sc.unitToM = known[units] || (w > 8000 ? 0.001 : w > 300 ? 0.01 : 1); sc.skipped = skipped; sc.unitsGuessed = !known[units];
-    return sc;
+  /* ================= sayfa ================= */
+  const b = (a, i, l, x = '', c = '') => `<button class="cad-b ${c}" data-action="${a}" title="${l}" aria-label="${l}" ${x}>${I(i)}</button>`;
+  function shell(d) {
+    const s = S(), el = document.createElement('div'); el.className = 'cad'; el.innerHTML = `
+      <div class="cad-top"><button class="cad-name" data-action="dwg.tab" data-tab="list" title="Çizimler">${I(KI[d.kind] || 'file')}<span>${esc(d.name)}<small>${esc(d.discipline || 'Genel')} · ${kn(d)}</small></span></button><span class="cad-pg" id="cadPg"></span>
+        <div class="cad-find">${I('search')}<input type="search" id="cadQ" placeholder="Çizimde ara: S101, mutfak…" aria-label="Çizimde ara" autocomplete="off"><div class="cad-hits" id="cadHits"></div></div><span class="grow opt"></span>
+        ${b('dwg.snap', 'magnet', 'Köşelere yapış', '', 'opt ' + (s.snap ? 'on' : ''))}${b('dwg.ortho', 'ortho', 'Yalnız yatay / düşey ölç', '', 'opt ' + (s.ortho ? 'on' : ''))}${b('dwg.undo', 'undo', 'Son ölçümü geri al')}${b('dwg.prev', 'history', 'Önceki görünüm', '', 'opt')}${b('dwg.fit', 'maximize', 'Tümünü göster')}${b('dwg.bg', s.light ? 'moon' : 'sun', 'Zemin rengi', '', 'opt')}${b('dwg.more', 'more', 'Diğer işlemler')}${b('dwg.full', 'arrowMark', 'Tam ekran', '', 'opt')}${b('dwg.panel', 'panel', 'Yan panel')}</div>
+      <div class="cad-mid"><div class="cad-rail" role="toolbar" aria-label="Çizim araçları">${TOOLS.map((t) => (t ? `<button class="cad-t" data-action="dwg.tool" data-t="${t[0]}" title="${esc(t[3])}">${I(t[1])}${t[2]}</button>` : '<hr>')).join('')}</div>
+        <div class="cad-stage ${s.light || d.kind === 'pdf' ? 'light' : ''}"><canvas id="cRc"></canvas><canvas id="cGl"></canvas><canvas id="cTc"></canvas><canvas id="cOc"></canvas><div class="cad-hit"></div><canvas class="cad-loupe"></canvas><div class="cad-hint" role="status"></div><div class="cad-info"></div><div class="cad-act"></div><button class="cad-hud" data-action="dwg.unit" title="Ölçek ve birim">Yükleniyor…</button><div class="cad-load"><div>Çizim açılıyor<i></i></div></div></div>
+        <aside class="cad-panel"><div class="cad-tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-action="dwg.tab" data-tab="${k}">${l}</button>`).join('')}</div><div class="cad-pb"></div></aside></div>`; return el;
   }
-
-  SS.dwg = { parseDXF };
-
-  /* ---------------- görüntüleyici durumu ---------------- */
-  const cache = {}; let V = null;
-  const ID = () => ui.vs('dwg', { id: '', hidden: {}, light: false });
-  const drawings = () => C.scope('drawings');
-  const curDrawing = () => { const s = ID(); const l = drawings(); return l.find((d) => d.id === s.id) || l[0]; };
-  async function loadScene(d) {
-    if (cache[d.id]) return cache[d.id];
-    let sc;
-    if (d.kind === 'builtin') sc = d.builtin === 'arch' ? buildArch() : buildStruct();
-    else if (d.kind === 'dxf') { const r = await SS.blob.get(d.blobId); sc = r && r.value; }
-    else if (d.kind === 'image') {
-      const u = await SS.blob.url(d.blobId); const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
-      sc = { img, ents: [], layers: {}, bbox: [0, 0, img.naturalWidth, img.naturalHeight], snap: [], unitToM: d.unitToM || null };
-    }
-    if (sc) cache[d.id] = sc; return sc;
+  function open(host, d) {
+    const pg = page(d), k = LD.key(d, pg); if (node && node.key === k && node.V) { V = node.V; host.replaceWith(node.el); V.ro.observe(V.stage); document.addEventListener('keydown', key); document.addEventListener('keyup', keyup); panel(); acts(); req(true); return; }
+    kill(); const el = shell(d), q = (s) => el.querySelector(s); host.replaceWith(el); V = { d, el, stage: q('.cad-stage'), rc: q('#cRc'), tc: q('#cTc'), oc: q('#cOc'), hintEl: q('.cad-hint'), info: q('.cad-info'), actEl: q('.cad-act'), hudEl: q('.cad-hud'), loupe: q('.cad-loupe'), pb: q('.cad-pb'), find: q('#cadHits'), tool: 'pan', undo: [], hist: [], vis: [], W: 1, H: 1, k: 1, k0: 1, cx: 0, cy: 0, dpr: Math.min(2.5, window.devicePixelRatio || 1) }; V.R = window.SSCadGL(q('#cGl')); V.R.onrestore = () => req(true); node = { key: k, el, V };
+    V.ro = new ResizeObserver(size); V.ro.observe(V.stage); size(); bind(q('.cad-hit')); document.addEventListener('keydown', key); document.addEventListener('keyup', keyup); q('#cadQ').addEventListener('input', U.debounce ? U.debounce(search, 140) : search); q('#cadQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const f = V.find.querySelector('button'); f && f.click(); } else if (e.key === 'Escape') { e.target.value = ''; V.find.innerHTML = ''; } }); V.pb.addEventListener('input', (e) => { if (e.target.id === 'cadLf') { V.lf = e.target.value; panel(); const i = V.pb.querySelector('#cadLf'); i.focus(); i.setSelectionRange(V.lf.length, V.lf.length); } }); tool('pan'); panel();
+    const me = V, ld = q('.cad-load'); LD.scene(d, pg, (p) => ld.style.setProperty('--p', Math.round(p * 100) + '%')).then((sc) => {
+      if (V !== me) return; if (!sc) { ld.innerHTML = '<div>Çizim dosyası bu cihazda yok.<br>İnternete bağlanıp yeniden açın.</div>'; return; } me.sc = sc; ld.remove(); setVis(); if (!sc.ghost) V.R.scene(sc); V.k0 = boxView(sc.view).k; const v = views[k]; Object.assign(V, v || boxView(sc.view)); V.ready = true;
+      if (sc.pages > 1) q('#cadPg').innerHTML = `${b('dwg.page', 'chevL', 'Önceki sayfa', 'data-n="-1"')}<span>${pg}/${sc.pages}</span>${b('dwg.page', 'chevR', 'Sonraki sayfa', 'data-n="1"')}`; panel(); hud(); req(true); if (!unit()) hint(d.kind === 'pdf' ? (pdfScale() ? `Çizimde 1/${pdfScale()} yazıyor; ölçüm için sol alttan onaylayın` : 'Ölçüm için sol alttan çizimin ölçeğini seçin (ör. 1/100)') : 'Ölçüm için “Ölçekle” ile uzunluğunu bildiğiniz iki noktayı seçin'); else if (sc.unitFixed) { hint('Kolon ölçülerine bakılarak çizim birimi düzeltildi'); setTimeout(() => V === me && V.tool === 'pan' && hint(''), 6000); } if (sc.over) ui.toast('Çizim çok büyük; bir bölümü gösterilemiyor', 'warn');
+    }).catch((e) => { if (V === me) ld.innerHTML = `<div>${esc(e.message || 'Çizim açılamadı')}</div>`; });
   }
-  const fmtLen = (wd, d) => { const k = d.unitToM; if (!k) return U.num(wd, 0) + ' px'; const m = wd * k; return m < 1 ? U.num(m * 100, 1) + ' cm' : U.num(m, 2) + ' m'; };
-  const fmtArea = (wa, d) => { const k = d.unitToM; return k ? U.num(wa * k * k, 2) + ' m²' : U.num(wa, 0) + ' px²'; };
-  const polyArea = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i].x * q.y - q.x * p[i].y; } return Math.abs(a) / 2; };
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
-  function mountViewer(el) {
-    const d = curDrawing(); if (!d) return;
-    if (d.kind === 'pdf') { SS.blob.url(d.blobId).then((u) => { const w = el.querySelector('.dwg-stage-body'); if (w) w.innerHTML = `<iframe class="dwg-embed" src="${u}" title="${esc(d.name)}"></iframe>`; }); return; }
-    const wrap = el.querySelector('.dwg-canvas-wrap'), cv = el.querySelector('#dwgCanvas'); if (!cv) return; const ctx = cv.getContext('2d');
-    V = { d, sc: null, k: 1, tx: 0, ty: 0, tool: 'pan', cur: null, list: [], hover: null, snapP: null, ptrs: new Map(), W: 0, H: 0, dpr: window.devicePixelRatio || 1, raf: 0 };
-    const st = ID();
-    const w2s = (x, y) => [x * V.k + V.tx, V.ty - y * V.k], s2w = (sx, sy) => ({ x: (sx - V.tx) / V.k, y: (V.ty - sy) / V.k });
-    const hud = el.querySelector('.dwg-hud'), hint = el.querySelector('.dwg-hint'), meas = el.querySelector('.dwg-meas');
-    const light = () => ID().light;
-    const request = () => { if (!V.raf) V.raf = requestAnimationFrame(() => { V.raf = 0; paint(); }); };
-    V.request = request;
-
-    function fit() {
-      const sc = V.sc; if (!sc) return; const [x0, y0, x1, y1] = sc.bbox, bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
-      V.k = Math.min(V.W / (bw * 1.08), V.H / (bh * 1.08)); V.tx = V.W / 2 - ((x0 + x1) / 2) * V.k; V.ty = V.H / 2 + ((y0 + y1) / 2) * V.k; request();
-    }
-    V.fit = fit;
-    function resize() { const r = wrap.getBoundingClientRect(); V.W = r.width; V.H = r.height; cv.width = Math.round(V.W * V.dpr); cv.height = Math.round(V.H * V.dpr); if (V.sc && !V.fitted) { fit(); V.fitted = true; } request(); }
-    const ro = new ResizeObserver(resize); ro.observe(wrap); V.ro = ro;
-
-    function paint() {
-      const sc = V.sc; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); if (!sc) return;
-      const L = light(), hidden = ID().hidden[d.id] || {}; const k = V.k;
-      ctx.setTransform(k * V.dpr, 0, 0, -k * V.dpr, V.tx * V.dpr, V.ty * V.dpr); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      if (sc.img) { ctx.save(); ctx.translate(0, sc.img.naturalHeight); ctx.scale(1, -1); ctx.drawImage(sc.img, 0, 0); ctx.restore(); }
-      const vx0 = -V.tx / k, vx1 = (V.W - V.tx) / k, vy0 = (V.ty - V.H) / k, vy1 = V.ty / k;
-      for (const e of sc.ents) {
-        const ly = sc.layers[e.l]; if (hidden[e.l]) continue; const col = e.col ? (L ? e.col[1] : e.col[0]) : L ? ly.c2 : ly.c;
-        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = (ly.w || 1) / k; ctx.setLineDash(ly.dash ? ly.dash.map((x) => x / k) : []);
-        if (e.t === 'l') { const [a, b, c, dd] = e.p; if ((a < vx0 && c < vx0) || (a > vx1 && c > vx1) || (b < vy0 && dd < vy0) || (b > vy1 && dd > vy1)) continue; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, dd); ctx.stroke(); }
-        else if (e.t === 'p') { ctx.beginPath(); e.p.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); if (e.c) ctx.closePath(); if (e.f) { ctx.globalAlpha = 0.92; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); }
-        else if (e.t === 'c') { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.2832); if (e.f) ctx.fill(); ctx.stroke(); }
-        else if (e.t === 'a') { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, e.a0, e.a1); ctx.stroke(); }
-        else if (e.t === 't') { if (e.h * k < 4 || e.x < vx0 - 500 || e.x > vx1 + 500) continue; ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1, -1); ctx.font = `${e.h}px "Segoe UI",Arial,sans-serif`; ctx.textAlign = e.a === 'r' ? 'right' : e.a === 'l' ? 'left' : 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.s, 0, 0); ctx.restore(); }
-      }
-      /* bindirme: ölçümler, notlar */
-      ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); ctx.setLineDash([]); ctx.font = '600 12.5px "Segoe UI",Arial'; ctx.textBaseline = 'middle';
-      const accent = '#ff8a3d', pill = (x, y, s) => { const w = ctx.measureText(s).width + 14; ctx.fillStyle = 'rgba(20,24,30,.92)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 12, w, 24, 8) : ctx.rect(x - w / 2, y - 12, w, 24); ctx.fill(); ctx.fillStyle = '#ffd2b0'; ctx.textAlign = 'center'; ctx.fillText(s, x, y + 0.5); };
-      const dot = (x, y, f = accent) => { ctx.fillStyle = f; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.2832); ctx.fill(); ctx.stroke(); };
-      const seg = (a, b) => { const A = w2s(a.x, a.y), B = w2s(b.x, b.y); ctx.strokeStyle = accent; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); return [A, B]; };
-      const drawM = (m, live) => {
-        if (m.type === 'dist') { const [A, B] = seg(m.a, m.b); dot(...A); dot(...B); pill((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 18, fmtLen(dist(m.a, m.b), d)); }
-        else if (m.type === 'area') { const pts = m.pts.map((p) => w2s(p.x, p.y)); if (pts.length > 1) { ctx.fillStyle = 'rgba(255,138,61,.2)'; ctx.strokeStyle = accent; ctx.lineWidth = 2.2; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); if (!live) ctx.closePath(); if (pts.length > 2) ctx.fill(); ctx.stroke(); } pts.forEach((p) => dot(p[0], p[1])); if (m.pts.length > 2) { const cx = U.sum(pts, (p) => p[0]) / pts.length, cy = U.sum(pts, (p) => p[1]) / pts.length; pill(cx, cy, fmtArea(polyArea(m.pts), d)); } }
-      };
-      V.list.forEach((m) => drawM(m, false));
-      if (V.cur) {
-        const c = V.cur, hp = V.snapP;
-        if (c.type === 'dist' || c.type === 'calib') { const a = c.pts[0]; dot(...w2s(a.x, a.y)); if (hp) { seg(a, hp); pill(w2s(hp.x, hp.y)[0], w2s(hp.x, hp.y)[1] - 18, fmtLen(dist(a, hp), d)); } }
-        else if (c.type === 'area') { drawM({ type: 'area', pts: hp ? c.pts.concat(hp) : c.pts }, true); }
-      }
-      if (V.snapP && V.tool !== 'pan') { const [x, y] = w2s(V.snapP.x, V.snapP.y); ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.strokeRect(x - 6, y - 6, 12, 12); }
-      (d.notes || []).forEach((n) => { const [x, y] = w2s(n.x, n.y); ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#1f2328'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 11, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1f2328'; ctx.textAlign = 'center'; ctx.font = '800 13px "Segoe UI"'; ctx.fillText('!', x, y + 1); });
-      /* hud */
-      if (hud && V.mouse) { const w = s2w(V.mouse.x, V.mouse.y), u = d.unitToM; hud.textContent = `${u ? `X ${U.num(w.x * u, 2)} m   Y ${U.num(w.y * u, 2)} m` : `X ${U.num(w.x, 0)}   Y ${U.num(w.y, 0)} px`}   ·   %${U.num((V.k / (V.k0 || V.k)) * 100)}`; }
-    }
-    V.paint = paint;
-    const setHud = () => { if (hud) hud.textContent = `Yakınlaştırma %${U.num((V.k / (V.k0 || V.k)) * 100)}`; };
-
-    /* sahneyi yükle */
-    loadScene(d).then((sc) => {
-      V.sc = sc; if (!sc) { wrap.insertAdjacentHTML('beforeend', '<div class="dwg-hint">Çizim yüklenemedi</div>'); return; }
-      resize(); V.fit(); V.k0 = V.k; V.fitted = true; setHud(); renderLayers(sc, d);
-      if (sc.unitsGuessed || (d.kind === 'image' && !d.unitToM)) setHint('Ölçüm için önce "Ölçek" aracıyla bilinen bir mesafeyi kalibre edin.');
-    });
-    resize();
-
-    const setHint = (t) => { if (!hint) return; hint.style.display = t ? '' : 'none'; hint.textContent = t || ''; };
-    V.setHint = setHint; setHint('');
-    const HINTS = { dist: 'Uzunluk: iki nokta seçin (uç noktalara yapışır)', area: 'Alan: köşeleri tıklayın · ilk noktaya tıklayın veya "Bitir"', calib: 'Kalibrasyon: uzunluğu bilinen iki noktayı seçin', note: 'Not: çizim üzerinde bir noktaya dokunun', pan: '' };
-    V.setTool = (t) => { V.tool = t; V.cur = null; V.snapP = null; wrap.className = wrap.className.replace(/tool-\w+/g, '') + ' tool-' + t; el.querySelectorAll('[data-dtool]').forEach((b) => b.classList.toggle('on', b.dataset.dtool === t)); setHint(HINTS[t]); request(); };
-    V.setTool('pan');
-
-    const updMeas = () => { if (!meas) return; meas.style.display = V.list.length ? '' : 'none'; meas.innerHTML = `<h4>Ölçümler <button data-action="dwg.clear">Temizle</button></h4>${V.list.map((m, i) => `<div><span>${i + 1}. ${m.type === 'dist' ? 'Uzunluk' : 'Alan'}</span><b>${m.type === 'dist' ? fmtLen(dist(m.a, m.b), d) : fmtArea(polyArea(m.pts), d)}</b></div>`).join('')}`; };
-    V.updMeas = updMeas; updMeas();
-
-    const snapTo = (w) => {
-      const sc = V.sc; if (!sc) return w; const tol = 13 / V.k; let best = null, bd = tol;
-      const pts = sc.snap; for (let i = 0; i < pts.length; i++) { const q = pts[i], dd = Math.hypot(q[0] - w.x, q[1] - w.y); if (dd < bd) { bd = dd; best = { x: q[0], y: q[1] }; } }
-      return best || w;
-    };
-    const finishArea = () => { if (V.cur && V.cur.type === 'area' && V.cur.pts.length >= 3) { V.list.push({ type: 'area', pts: V.cur.pts }); V.cur = null; updMeas(); SS.sound.ok(); request(); } };
-    V.finishArea = finishArea;
-
-    function click(sx, sy) {
-      const w0 = s2w(sx, sy), w = V.tool === 'pan' || V.tool === 'note' ? w0 : snapTo(w0);
-      if (V.tool === 'pan') { const n = (d.notes || []).find((q) => Math.hypot(w2s(q.x, q.y)[0] - sx, w2s(q.x, q.y)[1] - sy) < 14); if (n) { ui.sheet({ title: 'Çizim Notu', cls: 'small', noFocus: true, body: `<p>${esc(n.text)}</p>`, footer: `<button class="btn danger-ghost" id="nDel">${I('trash')}Notu sil</button>` , mount: (b, a) => a.el.querySelector('#nDel').addEventListener('click', () => { d.notes = d.notes.filter((x) => x.id !== n.id); SS.store.save(); a.close(); request(); }) }); } return; }
-      if (V.tool === 'dist') { if (!V.cur) V.cur = { type: 'dist', pts: [w] }; else { V.list.push({ type: 'dist', a: V.cur.pts[0], b: w }); V.cur = null; updMeas(); SS.sound.ok(); } }
-      else if (V.tool === 'area') { V.cur = V.cur || { type: 'area', pts: [] }; const f = V.cur.pts[0]; if (f && V.cur.pts.length >= 3 && Math.hypot(w2s(f.x, f.y)[0] - sx, w2s(f.x, f.y)[1] - sy) < 14) { finishArea(); return; } V.cur.pts.push(w); }
-      else if (V.tool === 'calib') {
-        if (!V.cur) V.cur = { type: 'calib', pts: [w] };
-        else { const a = V.cur.pts[0], wd = dist(a, w); V.cur = null; request(); ui.form({ title: 'Ölçek Kalibrasyonu', cls: 'small', values: { len: '' }, fields: [{ type: 'html', html: `<p class="sub">Seçilen iki nokta arasındaki gerçek mesafeyi girin. Mevcut ölçüm: <b>${fmtLen(wd, d)}</b></p>` }, { name: 'len', label: 'Gerçek mesafe (metre)', type: 'number', required: true, min: 0.001, step: 'any' }], onSubmit(v) { d.unitToM = v.len / wd; if (V.sc) V.sc.unitToM = d.unitToM; SS.store.save(); if (d.kind === 'dxf' || d.kind === 'builtin') { cache[d.id] && (cache[d.id].unitToM = d.unitToM); } setHint(''); updMeas(); request(); ui.toast(`Ölçek ayarlandı · 1 birim = ${U.num(d.unitToM * 100, 3)} cm`); } }); }
-      } else if (V.tool === 'note') { ui.form({ title: 'Çizime Not Ekle', cls: 'small', fields: [{ name: 'text', label: 'Not', type: 'textarea', required: true, rows: 3, placeholder: 'ör. Bu aksta kolon kesiti değişti' }], onSubmit(v) { (d.notes = d.notes || []).push({ id: U.id('n'), x: w.x, y: w.y, text: v.text }); SS.store.save(); request(); ui.toast('Not eklendi'); } }); V.setTool('pan'); }
-      request();
-    }
-
-    /* işaretçi olayları: kaydırma, çimdik-yakınlaştırma, tıklama */
-    const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    let pinch = null;
-    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); const p = pos(e); V.ptrs.set(e.pointerId, { x: p.x, y: p.y, sx: p.x, sy: p.y, t: performance.now(), moved: false }); if (V.ptrs.size === 2) { const [a, b] = [...V.ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: V.k, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, tx: V.tx, ty: V.ty }; V.ptrs.forEach((q) => (q.moved = true)); } });
-    cv.addEventListener('pointermove', (e) => {
-      const p = pos(e); V.mouse = p; const q = V.ptrs.get(e.pointerId);
-      if (q) {
-        if (V.ptrs.size === 2 && pinch) { q.x = p.x; q.y = p.y; const [a, b] = [...V.ptrs.values()], dd = Math.hypot(a.x - b.x, a.y - b.y), f = dd / pinch.d, nk = U.clamp(pinch.k * f, V.k0 * 0.05, V.k0 * 400), wx = (pinch.mx - pinch.tx) / pinch.k, wy = (pinch.ty - pinch.my) / pinch.k, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; V.k = nk; V.tx = mx - wx * nk; V.ty = my + wy * nk; request(); return; }
-        if (!q.moved && Math.hypot(p.x - q.sx, p.y - q.sy) > 6) q.moved = true;
-        if (q.moved) { V.tx += p.x - q.x; V.ty += p.y - q.y; q.x = p.x; q.y = p.y; request(); setHud(); return; }
-      }
-      if (V.tool !== 'pan' && V.tool !== 'note') { V.snapP = snapTo(s2w(p.x, p.y)); request(); } else if (hud) request();
-    });
-    const up = (e) => { const q = V.ptrs.get(e.pointerId); V.ptrs.delete(e.pointerId); if (V.ptrs.size < 2) pinch = null; if (q && !q.moved && performance.now() - q.t < 600) click(q.sx, q.sy); };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { V.ptrs.delete(e.pointerId); pinch = null; });
-    cv.addEventListener('pointerleave', () => { V.mouse = null; V.snapP = null; setHud(); request(); });
-    cv.addEventListener('dblclick', () => { if (V.tool === 'area') finishArea(); });
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e), f = Math.exp(-e.deltaY * 0.0016), w = s2w(p.x, p.y), nk = U.clamp(V.k * f, V.k0 * 0.05, V.k0 * 400); V.k = nk; V.tx = p.x - w.x * nk; V.ty = p.y + w.y * nk; request(); setHud(); }, { passive: false });
-    V.keyh = (e) => { if (e.key === 'Escape') { V.cur = null; V.setTool('pan'); } else if (e.key === 'Enter') finishArea(); else if (e.key === '+' || e.key === '=') zoomBy(1.25); else if (e.key === '-') zoomBy(0.8); else if (e.key === '0') { V.fit(); } };
-    document.addEventListener('keydown', V.keyh);
-    const zoomBy = (f) => { const cx = V.W / 2, cy = V.H / 2, w = s2w(cx, cy), nk = U.clamp(V.k * f, V.k0 * 0.05, V.k0 * 400); V.k = nk; V.tx = cx - w.x * nk; V.ty = cy + w.y * nk; request(); setHud(); };
-    V.zoomBy = zoomBy;
+  const keyup = (e) => { if (V && e.key === 'Shift') V.shift = false; };
+  function setVis() { const sc = scene(), h = S().hidden[V.d.id]; V.vis = sc.layers.map((l) => (h && !V.cmp ? (l.name in h ? !h[l.name] : l.on) : l.on) ? 1 : 0); }
+  function putVis() { if (V.cmp) return; const h = (S().hidden[V.d.id] = {}); V.sc.layers.forEach((l, i) => { if (!!V.vis[i] !== !!l.on) h[l.name] = !V.vis[i]; }); }
+  function size() { const r = V.stage.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; V.W = r.width; V.H = r.height; for (const c of [V.rc, V.R.canvas, V.tc, V.oc]) { c.width = Math.round(V.W * V.dpr); c.height = Math.round(V.H * V.dpr); } if (V.sc) { const k = boxView(scene().view).k, was = V.k0; V.k0 = k; if (Math.abs(V.k / was - 1) < 0.02) Object.assign(V, boxView(scene().view)); } if (V.raf) cancelAnimationFrame(V.raf); V.dirty = true; V.raf = 0; frame(performance.now()); }
+  function kill() { if (node && node.V) { const v = node.V; v.ro.disconnect(); cancelAnimationFrame(v.raf); clearTimeout(v.mvt); clearTimeout(v.pt); v.R.destroy(); } node = null; V = null; }
+  function search() {
+    const q = K.up(V.el.querySelector('#cadQ').value), sc = scene(); if (!q || !sc) { V.find.innerHTML = ''; return; } const m = new Map(); let n = 0; for (const t of sc.texts) { const s = K.up(t.s); if (!s.includes(q)) continue; n++; if (m.has(t.s)) m.get(t.s).push(t); else if (m.size < 60) m.set(t.s, [t]); }
+    const l = [...m].sort((a, b) => (K.up(b[0]).startsWith(q) ? 1 : 0) - (K.up(a[0]).startsWith(q) ? 1 : 0) || a[0].length - b[0].length); V.hits = l; V.find.innerHTML = l.length ? l.map(([s, t], i) => `<button data-action="dwg.hit" data-i="${i}">${esc(s.slice(0, 80))}<small>${esc(sc.layers[t[0].l].name)}${t.length > 1 ? ` · ${t.length} yerde` : ''}</small></button>`).join('') : `<p>${sc.texts.length ? 'Bulunamadı' : 'Bu çizimde aranabilir yazı yok'}</p>`;
   }
-  function renderLayers(sc, d) {
-    const box = document.getElementById('dwgLayers'); if (!box) return; const hidden = ID().hidden[d.id] || {};
-    const names = Object.keys(sc.layers); if (!names.length) { box.innerHTML = '<p class="sub" style="padding:8px 4px">Bu çizim tek katmanlı görüntüdür.</p>'; return; }
-    box.innerHTML = names.map((n) => { const l = sc.layers[n]; return `<label><input type="checkbox" data-action="dwg.layer" data-l="${esc(n)}" ${hidden[n] ? '' : 'checked'}><i style="background:${l.c}"></i>${esc(l.n)}<small>${l.count}</small></label>`; }).join('');
-  }
-
-  /* ---------------- sayfa ---------------- */
-  const KI = { builtin: 'layers', dxf: 'ruler', image: 'image', pdf: 'file' };
+  const page0 = () => `<div class="page">${ui.head({ title: 'Çizim Görüntüleyici', sub: 'DWG, DXF, PDF ve görsel çizimleri açın, ölçün, sorun' })}<div class="card pad cad-empty">${ui.empty('layers', 'Henüz çizim yok', 'AutoCAD dosyanızı (DWG veya DXF), PDF çıktınızı ya da çizimin fotoğrafını yükleyin. Dosya bu cihazda okunur.', `<div class="row wrap" style="justify-content:center"><button class="btn primary" data-action="dwg.upload">${I('upload')}Çizim yükle</button><button class="btn" data-action="dwg.sample" data-k="arch">Örnek mimari plan</button><button class="btn" data-action="dwg.sample" data-k="struct">Örnek statik plan</button></div>`)}</div></div>`;
   SS.views.dwg = {
     title: 'Çizim Görüntüleyici',
-    cleanup() { if (V) { V.ro && V.ro.disconnect(); V.keyh && document.removeEventListener('keydown', V.keyh); cancelAnimationFrame(V.raf); V = null; } },
-    render() {
-      const list = drawings(), d = curDrawing(), light = ID().light;
-      if (!list.length) return `<div class="page">${ui.head({ title: 'Çizim Görüntüleyici', sub: 'Mimari, statik ve tesisat çizimleri', actions: `<button class="btn primary" data-action="dwg.upload">${I('upload')}Çizim Yükle</button>` })}<div class="card">${ui.empty('layers', 'Çizim yok', 'DXF, PDF veya görsel (PNG/JPG) dosyası yükleyerek başlayın.')}</div></div>`;
-      const tools = d.kind === 'pdf' ? '' : `<div class="dwg-tools"><button class="dtool on" data-action="dwg.tool" data-dtool="pan">${I('hand')}<span>Kaydır</span></button><button class="dtool" data-action="dwg.tool" data-dtool="dist">${I('ruler')}<span>Uzunluk</span></button><button class="dtool" data-action="dwg.tool" data-dtool="area">${I('area')}<span>Alan</span></button><button class="dtool" data-action="dwg.tool" data-dtool="calib">${I('percent')}<span>Ölçek</span></button><button class="dtool" data-action="dwg.tool" data-dtool="note">${I('note')}<span>Not</span></button><span class="dsep"></span>
-        <button class="dtool" data-action="dwg.finish" aria-label="Alanı bitir">${I('check')}<span>Bitir</span></button><button class="dtool" data-action="dwg.zoom" data-f="0.8" aria-label="Uzaklaş">${I('zoomOut')}</button><button class="dtool" data-action="dwg.zoom" data-f="1.25" aria-label="Yakınlaş">${I('zoomIn')}</button><button class="dtool" data-action="dwg.zoom" data-f="0" aria-label="Sığdır">${I('maximize')}</button><span class="grow"></span><button class="dtool" data-action="dwg.bg" aria-label="Zemin rengi">${I(light ? 'moon' : 'sun')}<span>${light ? 'Koyu zemin' : 'Açık zemin'}</span></button></div>`;
-      return `<div class="page">${ui.head({ title: 'Çizim Görüntüleyici', sub: 'Yakınlaştır, kaydır, katman aç/kapat; kalibrasyonlu uzunluk ve alan ölç · mimari, statik, tesisat', actions: `<button class="btn primary" data-action="dwg.upload">${I('upload')}Çizim Yükle</button>` })}
-        <div class="dwg"><aside class="dwg-side"><div class="card"><div class="card-h"><h3>Çizimler</h3><span class="badge muted">${list.length}</span></div><div class="dwg-list">${list.map((x) => `<button class="dwg-item ${x.id === d.id ? 'on' : ''}" data-action="dwg.pick" data-id="${x.id}"><span class="kpi-ic tone-${x.discipline === 'Statik' ? 'warn' : x.discipline === 'Tesisat' ? 'info' : 'brand'}">${I(KI[x.kind] || 'file')}</span><span><b>${esc(x.name)}</b><small>${esc(x.discipline || 'Genel')} · ${x.kind === 'builtin' ? 'vektör' : x.kind.toUpperCase()} · ${U.fmtDate(x.date)}</small></span></button>`).join('')}</div></div>
-        ${d.kind !== 'pdf' ? `<div class="card"><div class="card-h"><h3>Katmanlar</h3></div><div class="layers" id="dwgLayers"></div></div>` : ''}
-        <button class="btn danger-ghost" data-action="dwg.del" data-id="${d.id}">${I('trash')}Bu çizimi sil</button></aside>
-        <div class="card dwg-stage">${tools}<div class="dwg-stage-body">${d.kind === 'pdf' ? '' : `<div class="dwg-canvas-wrap ${light ? 'light' : ''}"><canvas id="dwgCanvas"></canvas><div class="dwg-hint" style="display:none"></div><div class="dwg-meas" style="display:none"></div><div class="dwg-hud">Yükleniyor…</div></div>`}</div>
-        <div class="dwg-note">${d.kind === 'pdf' ? 'PDF tarayıcının yerleşik görüntüleyicisinde açılır; ölçüm için görsel veya DXF kullanın.' : `Ölçek: ${d.unitToM ? `1 birim = ${U.num(d.unitToM * 100, 2)} cm` : 'kalibre edilmedi (piksel)'} · Fare tekeri / çimdik ile yakınlaştırın, sürükleyerek kaydırın · ESC iptal, Enter alanı bitirir.`}</div></div></div></div>`;
-    },
-    mount(el) { mountViewer(el); },
+    cleanup() { document.removeEventListener('keydown', key); document.removeEventListener('keyup', keyup); if (V) { V.ro.disconnect(); cancelAnimationFrame(V.raf); V.raf = 0; V = null; } setTimeout(() => { if (node && !node.el.isConnected) kill(); }, 50); },
+    render: () => (cur() ? '<div class="page"><div id="cadHost"></div></div>' : page0()), mount(el) { const h = el.querySelector('#cadHost'); if (h) open(h, cur()); else kill(); },
   };
 
-  SS.actions['dwg.pick'] = (el) => { ID().id = el.dataset.id; ui.rerender(); };
-  SS.actions['dwg.tool'] = (el) => V && V.setTool(el.dataset.dtool);
-  SS.actions['dwg.zoom'] = (el) => { if (!V) return; +el.dataset.f ? V.zoomBy(+el.dataset.f) : V.fit(); };
-  SS.actions['dwg.finish'] = () => V && V.finishArea();
-  SS.actions['dwg.clear'] = () => { if (V) { V.list = []; V.cur = null; V.updMeas(); V.request(); } };
-  SS.actions['dwg.bg'] = () => { const s = ID(); s.light = !s.light; ui.rerender(); };
-  SS.actions['dwg.layer'] = (el) => { const s = ID(), d = curDrawing(); (s.hidden[d.id] = s.hidden[d.id] || {})[el.dataset.l] = !el.checked; V && V.request(); };
-  SS.actions['dwg.del'] = async (el) => { const d = SS.store.find('drawings', el.dataset.id); if (await ui.confirm({ title: 'Çizim silinsin mi?', text: esc(d.name) })) { if (d.blobId) SS.blob.del(d.blobId); delete cache[d.id]; SS.store.del('drawings', d.id); ID().id = ''; ui.rerender(); ui.toast('Çizim silindi', 'info'); } };
+  /* ================= işlemler ================= */
+  const A = (n, f) => { SS.actions['dwg.' + n] = (el, ev) => V && f(el ? el.dataset : {}, el, ev); }, find = (c, id) => (V.d[c] || []).find((x) => x.id === id), flip = (k, sel) => { const s = S(); s[k] = !s[k]; V.el.querySelector(`[data-action="${sel}"]`).classList.toggle('on', s[k]); return s[k]; };
+  const boxOf = (p, r = 0) => { const x = p.map((q) => q[0]), y = p.map((q) => q[1]), b2 = [Math.min(...x) - r, Math.min(...y) - r, Math.max(...x) + r, Math.max(...y) + r], m = Math.max(b2[2] - b2[0], b2[3] - b2[1], 60 / V.k0 / 60, (unit() ? 1.5 / unit() : 0)); return [(b2[0] + b2[2] - m) / 2, (b2[1] + b2[3] - m) / 2, (b2[0] + b2[2] + m) / 2, (b2[1] + b2[3] + m) / 2]; };
+  A('pick', (d) => { S().id = d.id; if (innerWidth < 1180) S().panel = false; ui.rerender(); }); A('tool', (d) => { if (innerWidth < 700 && S().panel) { S().panel = false; panel(); } tool(V.tool === d.t ? 'pan' : d.t); }); A('finish', finish); A('back', back); A('cancel', () => { if (V.draft) { V.draft = null; acts(); req(); } else tool('pan'); }); A('undo', undo); A('fit', () => fit()); A('prev', () => { const h = V.hist.pop(); if (h) { const n = V.hist.length; go(h); V.hist.length = n; } });
+  A('snap', () => ui.toast(flip('snap', 'dwg.snap') ? 'Köşelere yapışma açık' : 'Köşelere yapışma kapalı', 'info')); A('ortho', () => ui.toast(flip('ortho', 'dwg.ortho') ? 'Yalnız yatay ve düşey ölçülür' : 'Serbest ölçüm', 'info')); A('bg', () => { const s = S(); s.light = !s.light; V.stage.classList.toggle('light', light()); V.el.querySelector('[data-action="dwg.bg"]').innerHTML = I(s.light ? 'moon' : 'sun'); panel(); req(true); });
+  A('full', () => { V.el.classList.toggle('full'); document.body.classList.toggle('lock', V.el.classList.contains('full')); }); A('panel', () => { S().panel = !S().panel; panel(); }); A('tab', (d) => { S().tab = d.tab; S().panel = true; panel(); }); A('infox', () => { V.info.innerHTML = ''; V.hl = null; req(); });
+  A('layer', (d, el) => { V.vis[+d.i] = el.checked ? 1 : 0; putVis(); req(true); }); A('lall', (d) => { V.vis = V.vis.map(() => +d.v); putVis(); panel(); req(true); }); A('lreset', () => { delete S().hidden[V.d.id]; setVis(); panel(); req(true); }); A('solo', (d) => { V.vis = scene().layers.map((l) => (l.name === d.l ? 1 : 0)); putVis(); panel(); req(true); }); A('hidelayer', (d) => { const i = scene().layers.findIndex((l) => l.name === d.l); V.vis[i] = 0; putVis(); V.info.innerHTML = ''; V.hl = null; panel(); req(true); ui.toast(`“${esc(d.l)}” gizlendi`, 'info'); });
+  A('lsum', (d) => { const s = K.layerSum(scene(), +d.i), l = scene().layers[+d.i]; ui.sheet({ title: esc(l.name), cls: 'small', noFocus: true, body: `<div class="cad-info" style="position:static;width:auto;border:0;box-shadow:none;padding:0"><dl>${row('Nesne', U.num(s.n))}${row('Toplam uzunluk', fL(s.len))}${s.area ? row('Kapalı alanlar toplamı', fA(s.area)) : ''}</dl></div><p class="sub" style="margin-top:10px">Üst üste çizilmiş nesneler ayrı ayrı sayılır.</p>` }); });
+  A('keepobj', () => { const o = V.pick; if (!o) return; const s = K.entSegs(scene(), o.e), c = o.r ? [o.cx, o.cy] : centerOf(scene(), o.e); if (o.type === K.T.CIRCLE) addMeas({ type: 'radius', pts: [c], r: o.r }); else if (o.type === K.T.LINE) addMeas({ type: 'dist', pts: [[s[0][0], s[0][1]], [s[0][2], s[0][3]]] }); else addMeas({ type: 'val', pts: [c], len: o.len, area: o.area }, o.layer); V.info.innerHTML = ''; }); A('alike', () => { const o = V.pick; if (!o) return; const a = alike(o); V.info.innerHTML = ''; addMeas({ type: 'count', pts: a.pts.slice(0, 400), n: a.pts.length }, a.name); });
+  A('mgo', (d) => { const m = find('meas', d.id); if (!m) return; V.sel = m.id; zoomBox(boxOf(m.pts, m.r || 0), 1.7); panel(); }); A('ngo', (d) => { const n = find('notes', d.id); if (n) { zoomBox(boxOf([[n.x, n.y]]), 3); note(n); } }); A('kgo', (d) => { const m = find('marks', d.id); if (m) zoomBox(boxOf(m.pts), 1.7); }); A('mhide', () => { V.hideM = !V.hideM; panel(); req(); });
+  A('mdel', (d, el, ev) => { ev && ev.stopPropagation(); V.d[d.c] = (V.d[d.c] || []).filter((x) => x.id !== d.id); save(); panel(); req(); }); A('clear', async () => { if (!(await ui.confirm({ title: 'Ölçümler silinsin mi?', text: `${meas().length} ölçüm silinir.` }))) return; V.d.meas = V.d.meas.filter((m) => !onPage(m)); save(); panel(); req(); });
+  A('mname', (d, el, ev) => { ev && ev.stopPropagation(); const m = find('meas', d.id); ui.form({ title: 'Ölçümün Adı', cls: 'small', values: { name: m.name }, fields: [{ name: 'name', label: 'Ad', required: true, placeholder: 'ör. Salon duvarı' }], onSubmit(v) { m.name = v.name; save(); panel(); req(); } }); });
+  A('hit', (d) => { const h = V.hits[+d.i]; if (!h) return; h.at = h.at == null ? 0 : (h.at + 1) % h[1].length; zoomText(h[1][h.at]); if (h[1].length > 1) hint(`${h.at + 1} / ${h[1].length} · sonraki için yeniden dokunun`); if (h[1].length < 2 || innerWidth < 700) V.find.innerHTML = ''; });
+  A('page', (d) => { const n = U.clamp(page(V.d) + +d.n, 1, V.sc.pages); if (n !== page(V.d)) { S().page[V.d.id] = n; ui.rerender(); } });
+  const setU = (u) => setUnit(u);
+  /* PDF'te yazan ölçek yalnızca önerilir: sayfa başka boyda basılmış olabilir */
+  const pdfScale = () => { const l = new Set(); (V.sc ? V.sc.texts : []).forEach((t) => { const m = K.up(t.s).match(/(?:[ÖO]L[ÇC]EK|SCALE)\D{0,8}1\s*[\/:]\s*(\d{1,4})/); if (m) l.add(+m[1]); }); return l.size === 1 ? [...l][0] : 0; };
+  A('unit', () => { const pdf = V.d.kind === 'pdf', sg = pdf && !unit() ? pdfScale() : 0, o = pdf ? [20, 25, 50, 75, 100, 200, 500, 1000].map((n) => [n * 0.000352778, `1/${n}`]) : V.sc && V.sc.img ? [] : [[0.001, 'Milimetre'], [0.01, 'Santimetre'], [1, 'Metre']]; ui.sheet({ title: 'Ölçek ve Birim', cls: 'small', noFocus: true, body: `<p class="sub">${pdf ? (sg ? `Çizimde <b>1/${sg}</b> yazıyor. PDF özgün kâğıt boyundaysa onu seçin.` : 'Çizimin üzerinde yazan ölçeği seçin.') : o.length ? 'Çizimdeki 1 birimin karşılığını seçin.' : 'Görselin ölçeği bilinmez; uzunluğunu bildiğiniz bir yeri işaretleyin.'}</p><div class="row wrap" style="margin:12px 0">${o.map(([v, l]) => `<button class="btn ${Math.abs((unit() || sg * 0.000352778) / v - 1) < 0.01 ? 'primary' : ''}" data-u="${v}">${l}</button>`).join('')}</div><p class="sub">Emin değilseniz bilinen bir ölçüyle (ör. aks aralığı) ayarlayın.</p>`, footer: `<button class="btn" data-u="0">${I('percent')}Bilinen ölçüyle ayarla</button>`, mount: (x, a) => a.el.addEventListener('click', (e) => { const t = e.target.closest('[data-u]'); if (!t) return; a.close(); if (+t.dataset.u) setU(+t.dataset.u); else tool('calib'); }) }); });
+  /* çıktı */
+  function snapshot() { const c = document.createElement('canvas'), o = V.sel; V.sel = ''; V.hl = null; V.hover = null; V.dirty = true; frame(performance.now()); V.sel = o; c.width = V.rc.width; c.height = V.rc.height; const x = c.getContext('2d'); x.fillStyle = light() ? '#fff' : '#161b22'; x.fillRect(0, 0, c.width, c.height); for (const s of [V.rc, V.R.canvas, V.tc, V.oc]) x.drawImage(s, 0, 0); return c; }
+  const repDef = (img) => ({ title: 'Çizim Ölçüm Raporu', project: pname(), meta: [['Çizim', V.d.name], ['Ölçek', V.hudEl.textContent.split('· ').pop()]], sections: [...(img ? [{ img }] : []), { heading: 'Ölçümler', cols: [{ h: 'Ad' }, { h: 'Tür' }, { h: 'Uzunluk / çevre (m)', num: 1 }, { h: 'Alan (m²)', num: 1 }, { h: 'Diğer' }], rows: meas().map((m) => { const v = val(m); return [m.name, MT[m.type], v.L ? +v.L.toFixed(2) : '', v.A ? +v.A.toFixed(2) : '', ['angle', 'coord', 'count'].includes(m.type) ? v.v : '']; }), note: 'Ölçümler çizim üzerinden alınmıştır; imalattan önce yerinde doğrulayın.' }, ...(notes().length ? [{ heading: 'Notlar', cols: [{ h: 'Not' }], rows: notes().map((n) => [n.text]) }] : [])] });
+  A('report', (d) => { if (d.f === 'pdf') { const l = S().light; S().light = true; const c = snapshot(); S().light = l; req(true); SS.exp.save(repDef(c.toDataURL('image/jpeg', 0.86)), 'pdf'); } else SS.exp.save(repDef(), 'xlsx'); }); A('def', (d) => SS.exp.save(V.def, d.f)); A('png', () => { ui.closeAll(); snapshot().toBlob((f) => ui.download(`${U.norm(V.d.name).replace(/[^a-z0-9]+/g, '-') || 'cizim'}.png`, f), 'image/png'); });
+  A('orig', async () => { ui.closeAll(); const r = V.d.blobId && (await SS.blob.get(V.d.blobId)); if (r && r.value instanceof Blob) ui.download(r.name || V.d.name, r.value); else ui.toast('Bu çizimin özgün dosyası yok', 'info'); });
+  A('more', () => ui.sheet({ title: 'Diğer İşlemler', cls: 'small', noFocus: true, body: `<div class="stack">${[['dwg.png', 'image', 'Ekrandaki görünümü resim olarak indir'], ['dwg.report', 'printer', 'Görünüm ve ölçümleri PDF yap', 'data-f="pdf"'], ['dwg.report', 'sheet', 'Ölçümleri Excel\'e aktar', 'data-f="xlsx"'], ['dwg.orig', 'download', 'Özgün dosyayı indir'], ['dwg.lw', 'weight', S().lw ? 'Çizgi kalınlıklarını kapat' : 'Çizgi kalınlıklarını göster'], ['dwg.bg', S().light ? 'moon' : 'sun', S().light ? 'Koyu zemin' : 'Açık zemin'], ['dwg.ortho', 'ortho', S().ortho ? 'Serbest ölçüme dön' : 'Yalnız yatay / düşey ölç'], ['dwg.full', 'maximize', 'Tam ekran aç / kapat'], ['dwg.unit', 'percent', 'Ölçek ve birim']].map(([a, i, l, x = '']) => `<button class="cad-it" data-action="${a}" ${x}>${I(i)}<b>${l}</b></button>`).join('')}</div>`, mount: (x, a) => x.addEventListener('click', (e) => { if (e.target.closest('[data-action]')) setTimeout(() => a.close(), 0); }) }));
+  A('lw', () => { S().lw = !S().lw; req(true); });
+  /* karşılaştırma */
+  const alikeName = (a, b) => { const g = (s) => { s = U.norm(s); const o = new Set(); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); return o; }, x = g(a), y = g(b); let n = 0; x.forEach((q) => y.has(q) && n++); return (2 * n) / (x.size + y.size || 1); };
+  A('compare', () => { const l = drawings().filter((x) => x.id !== V.d.id && ['cad', 'dxf', 'builtin'].includes(x.kind)); if (!l.length || !V.sc || !['cad', 'dxf', 'builtin'].includes(V.d.kind)) return ui.toast('Karşılaştırmak için aynı paftanın iki DWG ya da DXF sürümünü yükleyin', 'warn'); ui.form({ title: 'Sürüm Karşılaştır', cls: 'small', values: { id: l.map((x) => [x, alikeName(x.name, V.d.name) + (x.discipline === V.d.discipline ? 0.1 : 0)]).sort((a, b) => b[1] - a[1])[0][0].id }, fields: [{ type: 'html', html: `<p class="sub">Açık çizim <b>yeni</b> sürüm sayılır. Silinenler kırmızı, eklenenler yeşil görünür.</p>` }, { name: 'id', label: 'Eski sürüm', type: 'select', options: l.map((x) => [x.id, x.name]), required: true }], submit: 'Karşılaştır', onSubmit(v) { hint('Karşılaştırılıyor…'); const me = V; setTimeout(async () => { try { const o = await LD.scene(drawings().find((x) => x.id === v.id), 1); if (V !== me || !o) return hint('Eski sürüm açılamadı'); await new Promise((r) => setTimeout(r, 30)); const c = K.diff(o, V.sc); c.unitToM = unit(); V.cmp = c; V.zi = -1; tool('pan'); setVis(); V.R.scene(c); panel(); req(true); const f = c.diff; hint(!f.add && !f.rem && !f.texts.add.length && !f.texts.rem.length ? 'İki sürüm arasında fark yok' : f.same < (f.add + f.rem) * 0.05 ? 'Çizimler neredeyse tamamen farklı; aynı paftanın sürümleri olduğundan emin olun' : `${U.num(f.zones.length)} bölgede fark: ${U.num(f.add + f.texts.add.length)} eklenen, ${U.num(f.rem + f.texts.rem.length)} kaldırılan`); } catch (e) { hint('Karşılaştırılamadı: ' + e.message); } }, 40); } }); });
+  A('cmpstep', () => { const z = V.cmp.diff.zones; if (!z.length) return; V.zi = (V.zi + 1) % z.length; zoomBox(z[V.zi].box, 1.8); hint(`Fark ${V.zi + 1} / ${z.length}`); }); A('cmpend', () => { V.cmp = null; setVis(); V.R.scene(V.sc); hint(''); acts(); panel(); req(true); });
+
+  A('edit', () => { const d = V.d; ui.form({ title: 'Çizimi Düzenle', cls: 'small', values: d, fields: meta(), onSubmit(v) { SS.store.upd('drawings', d.id, { name: v.name, discipline: v.discipline, projectId: v.projectId }); kill(); ui.rerender(); } }); });
+  A('del', async (x) => { const d = SS.store.find('drawings', x.id); if (await ui.confirm({ title: 'Çizim silinsin mi?', text: `${esc(d.name)}${(d.meas || []).length ? ` ve ${d.meas.length} ölçümü` : ''} silinir.` })) { if (d.blobId) { SS.blob.del(d.blobId); LD.forget(d.blobId); } LD.drop(d.id); LD.forget('mem:' + d.id); SS.store.del('drawings', d.id); S().id = ''; kill(); ui.rerender(); ui.toast('Çizim silindi', 'info'); } });
+  const defPid = () => { const a = C.active(); return a !== 'all' ? a : ((SS.D.projects.find((p) => p.status === 'active') || SS.D.projects[0] || {}).id || ''); }, meta = () => [{ name: 'name', label: 'Çizim adı', required: true }, { name: 'discipline', label: 'Tür', type: 'select', options: ['Mimari', 'Statik', 'Tesisat', 'Elektrik', 'Vaziyet', 'Genel'] }, { name: 'projectId', label: 'Şantiye', type: 'select', options: ui.projOpts(), required: true }];
+  const addD = (r) => { const n = SS.store.add('drawings', Object.assign({ date: U.today(), notes: [], meas: [], marks: [], unitToM: null }, r), 'd'); S().id = n.id; return n; };
+  SS.actions['dwg.sample'] = (el) => { const a = el.dataset.k === 'arch'; if (!SS.D.projects.length) return ui.toast('Önce bir şantiye ekleyin', 'warn'); addD({ kind: 'builtin', builtin: a ? 'arch' : 'struct', name: a ? 'Örnek mimari kat planı' : 'Örnek statik kalıp planı', discipline: a ? 'Mimari' : 'Statik', projectId: defPid() }); ui.rerender(); };
   SS.actions['dwg.upload'] = async () => {
-    const [f] = await ui.pickFiles('.dxf,.dwg,.pdf,image/*'); if (!f) return;
-    const ext = f.name.split('.').pop().toLowerCase();
-    if (ext === 'dwg') { ui.sheet({ title: 'DWG dosyası', cls: 'small', noFocus: true, body: `<p><b>${esc(f.name)}</b> ikili (kapalı) DWG biçiminde olduğu için tarayıcıda doğrudan okunamıyor.</p><p class="sub" style="margin-top:8px">AutoCAD, BricsCAD veya ücretsiz <i>DWG TrueView</i> ile <b>DXF</b> (ASCII) olarak "Farklı kaydet" yapıp yükleyin; ya da çizimin PDF / PNG çıktısını ekleyin.</p>` }); return; }
-    const act = C.active(), pid = act !== 'all' ? act : (SS.D.projects.find((p) => p.status === 'active') || SS.D.projects[0]).id;
-    ui.form({
-      title: 'Çizimi Kaydet', cls: 'small', values: { name: f.name.replace(/\.[^.]+$/, ''), discipline: 'Mimari', projectId: pid },
-      fields: [{ name: 'name', label: 'Çizim adı', required: true }, { name: 'discipline', label: 'Disiplin', type: 'select', options: ['Mimari', 'Statik', 'Tesisat', 'Elektrik', 'Vaziyet', 'Genel'] }, { name: 'projectId', label: 'Şantiye', type: 'select', options: ui.projOpts(), required: true }],
+    const [f] = await ui.pickFiles('.dwg,.dxf,.pdf,image/*,application/acad,image/vnd.dwg,application/octet-stream'); if (!f) return; const ext = f.name.split('.').pop().toLowerCase(), cad = ext === 'dwg' || ext === 'dxf', pdf = ext === 'pdf'; if (!cad && !pdf && !/^image\//.test(f.type)) return ui.toast('DWG, DXF, PDF veya görsel seçin', 'warn');
+    const guess = /stat|kalıp|kalip|donat|kolon/i.test(f.name) ? 'Statik' : /elektr/i.test(f.name) ? 'Elektrik' : /tesisat|mekanik|sıhhi/i.test(f.name) ? 'Tesisat' : /vaziyet/i.test(f.name) ? 'Vaziyet' : 'Mimari';
+    ui.form({ title: 'Çizimi Kaydet', cls: 'small', values: { name: f.name.replace(/\.[^.]+$/, '').normalize('NFC'), discipline: guess, projectId: defPid() }, fields: meta().concat(f.size > 25 * 1048576 && SS.cloud ? [{ type: 'html', html: '<p class="sub">Bu dosya 25 MB\'tan büyük. Yalnızca bu cihazda saklanır, diğer cihazlara gitmez.</p>' }] : []), submit: 'Aç',
       async onSubmit(v) {
-        const rec = { projectId: v.projectId, name: v.name, discipline: v.discipline, date: U.today(), notes: [], unitToM: null };
+        const rec = { projectId: v.projectId, name: v.name, discipline: v.discipline }; let sc = null, wait;
         try {
-          if (ext === 'dxf') { const sc = parseDXF(await f.text()); if (!sc.ents.length) throw new Error('DXF içinde çizilebilir varlık bulunamadı (LINE, POLYLINE, CIRCLE, ARC, TEXT desteklenir)'); const id = U.id('dxf'); await SS.blob.put(id, sc, { name: f.name, type: 'application/json' }); Object.assign(rec, { kind: 'dxf', blobId: id, unitToM: sc.unitToM }); }
-          else if (ext === 'pdf') { const m = await SS.blob.putFile(f); Object.assign(rec, { kind: 'pdf', blobId: m.id }); }
-          else { const m = await SS.blob.putImage(f, 3600, 0.86); Object.assign(rec, { kind: 'image', blobId: m.id }); }
-        } catch (e) { ui.toast('Çizim okunamadı: ' + e.message, 'bad'); return false; }
-        const n = SS.store.add('drawings', rec, 'd'); ID().id = n.id; ui.rerender(); ui.toast('Çizim eklendi');
-      },
-    });
+          if (cad) { wait = ui.sheet({ title: 'Çizim Okunuyor', cls: 'small', noFocus: true, body: `<p>${esc(f.name)}</p><p class="sub" id="cadProg">Büyük dosyalarda 10 saniyeyi bulabilir.</p>` }); sc = await LD.parse(await f.arrayBuffer(), (p) => { const e = wait.body.querySelector('#cadProg'); if (e) e.textContent = `%${Math.round(p * 100)}`; }); const id = U.id('dwg'); await SS.blob.put(id, f, { name: f.name, type: f.type || 'application/octet-stream' }); Object.assign(rec, { kind: 'cad', ext, blobId: id }); LD.store(id, sc); }
+          else if (pdf) { const m = await SS.blob.putFile(f); Object.assign(rec, { kind: 'pdf', blobId: m.id }); } else { const m = await SS.blob.putImage(f, 4200, 0.88); Object.assign(rec, { kind: 'image', blobId: m.id }); }
+        } catch (e) { wait && wait.close(); ui.toast('Çizim açılamadı: ' + esc(e.message || ''), 'bad'); return false; }
+        wait && wait.close(); const n = addD(rec); if (sc) LD.keep(LD.key(n), sc); if (ui.current.name === 'dwg') ui.rerender(); else ui.go('dwg'); ui.toast('Çizim eklendi');
+      } });
   };
+
+  /* asistanın kullandığı kapı */
+  SS.dwg = { ai: () => {}, get V() { return V; }, scene: () => V && scene(), unit, fL, fA, val, room, tool, req, zoomBox, zoomText, boxOf, panel, meas, addMeas, notes, setUnit, pname, wallVis,
+    show(pts) { V.hl = { pts, t0: performance.now() }; req(); }, layers(test, mode) { const L = scene().layers; let n = 0; V.vis = L.map((l, i) => { const h = test(l.name); if (h) n++; return mode === 'solo' ? (h ? 1 : 0) : h ? (mode === 'hide' ? 0 : 1) : V.vis[i]; }); if (n) { putVis(); req(true); } else setVis(); return n; }, analyze() { const s = scene(); return s._A || (s._A = K.analyze(s)); } };
 })();

@@ -1,4 +1,4 @@
-/* Şantiye Şefi — rapor motoru: PDF (yazdır), Excel (.xlsx), CSV */
+/* E-Sefim — rapor motoru: PDF (yazdır), Excel (.xlsx), CSV */
 (function () {
   const SS = window.SS, U = SS.U, esc = U.esc;
   const X = (SS.exp = {});
@@ -10,16 +10,18 @@
   X.html = (def) => `
   <div class="rp">
     <div class="rp-h"><div class="rp-brand"><svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="9" fill="#c2500a"/><path d="M6 24h20M9 24V15l7-6 7 6v9M13 24v-5h6v5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><b>${esc(SS.cfg.company)}</b><small>Şantiye Şefi · Saha Yönetim Raporu</small></div></div>
+      <div><b>${esc(SS.cfg.company)}</b><small>E-Sefim · Saha Yönetim Raporu</small></div></div>
       <div class="rp-date"><b>${esc(def.title)}</b><small>Düzenlenme: ${U.fmtDate(U.today())}</small></div></div>
     <div class="rp-meta">${[['Şantiye', def.project || 'Tüm şantiyeler']].concat(def.meta || []).map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>
     ${def.sections.map((s) => `<section class="rp-s">${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}
+      ${s.img ? `<img src="${esc(s.img)}" alt="" style="width:100%;border:1px solid #e4e1da;border-radius:8px">` : ''}
       ${s.kpis ? `<div class="rp-kpis">${s.kpis.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       ${s.cols ? `<table><thead><tr>${s.cols.map((c) => `<th class="${c.num || c.money ? 'r' : ''}">${esc(c.h)}</th>`).join('')}</tr></thead>
       <tbody>${s.rows.length ? s.rows.map((r) => `<tr${s.rowH ? ` style="height:${s.rowH}px"` : ''}>${r.map((v, i) => `<td class="${s.cols[i].num || s.cols[i].money ? 'r' : ''}">${esc(cell(v, s.cols[i]))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${s.cols.length}" class="c">Kayıt yok</td></tr>`}</tbody>
       ${s.totals ? `<tfoot><tr>${s.totals.map((v, i) => `<td class="${s.cols[i].num || s.cols[i].money ? 'r' : ''}">${esc(cell(v, s.cols[i]))}</td>`).join('')}</tr></tfoot>` : ''}</table>` : ''}
+      ${s.signs ? `<div class="rp-signs">${s.signs.map((g) => `<div><small>${esc(g.label)}</small><b>${esc(g.name || '')}</b>${SS.ui.signSvg(g.path, 60) || '<i></i>'}</div>`).join('')}</div>` : ''}
       ${s.note ? `<p class="rp-note">${esc(s.note)}</p>` : ''}</section>`).join('')}
-    <div class="rp-f"><span>Bu rapor Şantiye Şefi tarafından ${U.fmtDate(U.today())} tarihinde oluşturulmuştur.</span><span class="sign">Şantiye Şefi İmza: ____________________</span></div>
+    <div class="rp-f"><span>Bu rapor E-Sefim tarafından ${U.fmtDate(U.today())} tarihinde oluşturulmuştur.</span><span class="sign">Şantiye Şefi İmza: ____________________</span></div>
   </div>`;
 
   const PRINT_CSS = `*{box-sizing:border-box}body{margin:0;font:12px/1.45 "Segoe UI",system-ui,Arial,sans-serif;color:#16191d;background:#fff}
@@ -31,7 +33,8 @@
   .rp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.rp-kpis div{border:1px solid #e4e1da;border-radius:8px;padding:8px 10px}.rp-kpis small{display:block;color:#5b6470;font-size:10px}.rp-kpis b{font-size:14px}
   table{width:100%;border-collapse:collapse;font-size:11px}th{background:#f4f3ef;text-align:left;padding:6px 8px;border-bottom:1.5px solid #cfcac0;font-weight:700}td{padding:5px 8px;border-bottom:1px solid #eceae4}
   .r{text-align:right;font-variant-numeric:tabular-nums}.c{text-align:center;color:#888}tfoot td{font-weight:700;border-top:1.5px solid #16191d;background:#faf9f6}
-  tr{break-inside:avoid}.rp-note{color:#5b6470;font-size:10.5px}.rp-f{display:flex;justify-content:space-between;margin-top:28px;padding-top:10px;border-top:1px solid #e4e1da;color:#5b6470;font-size:10px}
+  tr{break-inside:avoid}.rp-note{white-space:pre-line;color:#5b6470;font-size:10.5px}.rp-f{display:flex;justify-content:space-between;margin-top:28px;padding-top:10px;border-top:1px solid #e4e1da;color:#5b6470;font-size:10px}
+  .rp-signs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.rp-signs div{border:1px solid #e4e1da;border-radius:8px;padding:8px 10px;min-height:104px;break-inside:avoid}.rp-signs small{display:block;color:#5b6470;font-size:10px}.rp-signs svg{display:block;max-width:100%;margin-top:4px}
   @page{size:A4;margin:12mm}@media print{.rp{padding:0}}`;
 
   const TB_CSS = '.tb{position:sticky;top:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#16191d;color:#fff;font:600 13px system-ui,sans-serif}.tb button{background:#c2500a;color:#fff;border:0;border-radius:10px;padding:10px 16px;font:700 14px system-ui,sans-serif}@media print{.tb{display:none}}';

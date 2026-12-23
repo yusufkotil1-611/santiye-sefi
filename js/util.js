@@ -1,4 +1,4 @@
-/* Şantiye Şefi — yardımcı fonksiyonlar ve sabitler */
+/* E-Sefim — yardımcı fonksiyonlar ve sabitler */
 (function () {
   const SS = (window.SS = { views: {}, actions: {}, regions: {}, vs: {} });
   const U = (SS.U = {});

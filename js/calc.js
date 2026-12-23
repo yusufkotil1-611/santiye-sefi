@@ -1,4 +1,4 @@
-/* Şantiye Şefi — hesaplama motorları, uyarılar ve içgörüler */
+/* E-Sefim — hesaplama motorları, uyarılar ve içgörüler */
 (function () {
   const SS = window.SS, U = SS.U;
   const C = (SS.calc = {});

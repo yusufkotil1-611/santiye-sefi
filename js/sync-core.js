@@ -1,4 +1,4 @@
-/* Şantiye Şefi — bulut senkron çekirdeği (DOM'dan bağımsız; Node'da test edilir)
+/* E-Sefim — bulut senkron çekirdeği (DOM'dan bağımsız; Node'da test edilir)
 
    Model: yerel veri (SS.D) olduğu gibi kalır; görünümler değişmez. Senkron, yerel veriyi KAYITLARA böler
    (koleksiyon/id → veri), her kaydın en son eşitlenen halini ("base") saklar ve farkı sunucuya gönderir.
@@ -16,8 +16,8 @@
   const SS = (root.SS = root.SS || {});
 
   /* db.js içindeki SS.store.COLLS ile AYNI olmalı (test denetler) */
-  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings'];
-  const FINANCE = new Set(['expenses', 'contracts', 'hakedis', 'firms', 'customers', 'units', 'advances', 'payrolls', 'orders']);
+  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters'];
+  const FINANCE = new Set(['expenses', 'contracts', 'hakedis', 'firms', 'customers', 'units', 'advances', 'payrolls', 'orders', 'leads', 'quotes', 'bids', 'cash', 'cheques', 'recurring']);
   /* Firmaya ait (paylaşılan) ayarlar; geri kalanı (tema, hitap adı, etkin şantiye…) cihazda kalır */
   const SHARED_DEFAULTS = { company: '', fuelPrice: 44.5, overtime: 1.5, city: '' };
 
@@ -192,6 +192,39 @@
     return { data, conflicts };
   }
 
+  /* ---------- aynı tarayıcıdaki sekmeler ---------- */
+  /** Diğer sekmenin base → remote arasında yaptığı değişiklikleri, bu sekmenin canlı verisine (data) kayıt kayıt uygular.
+      Kurallar bulutla aynı: farklı alanlar birleşir, aynı alanda bu sekme kazanır, silme kazanır. Kayıt nesneleri yerinde güncellenir.
+      @returns {number} değişen kayıt / ayar sayısı */
+  function applyDelta(data, base, remote, onRemove) {
+    const b = toRecords(base), r = toRecords(remote), l = toRecords(data), idx = new LocalIndex(data), before = new Map(), last = {};
+    let n = 0;
+    for (const [k, x] of r) { before.set(k, last[x.coll]); last[x.coll] = x.id; }
+    for (const k of new Set([...b.keys(), ...r.keys()])) {
+      const be = b.get(k), re = r.get(k), le = l.get(k), { coll, id } = re || be;
+      if (coll === 'settings' || (be && re && be.json === re.json)) continue;           // ayarlar aşağıda; diğer sekme bu kayda dokunmamış
+      if (!re) { if (le) { if (onRemove) onRemove(coll, id, le.data); idx.remove(coll, id); n++; } continue; }
+      if (!le) {
+        if (be) continue;                                                               // bu sekmede silinmiş: silme kazanır
+        idx.put(coll, id, re.data); n++;
+        if (coll !== 'attendance') {                                                    // sıra korunur (ör. raporlarda en yeni en üsttedir)
+          const arr = data[coll], el = arr.pop(), p = before.get(k), i = p === undefined ? 0 : arr.findIndex((x) => x.id === p) + 1;
+          arr.splice(p !== undefined && !i ? arr.length : i, 0, el);
+        }
+        continue;
+      }
+      const out = be && le.json === be.json ? re.data : merge3(be ? be.data : {}, le.data, re.data).data;
+      if (canon(out) !== le.json) { idx.put(coll, id, out); n++; }
+    }
+    const bs = base.settings || {}, rs = remote.settings || {}, s = (data.settings = data.settings || {}), ms = merge3(bs, s, rs).data;
+    for (const k of new Set([...Object.keys(bs), ...Object.keys(rs)])) {
+      if (k === 'activeProject' || eq(s[k], ms[k])) continue;                           // seçili şantiye sekmeye özeldir
+      if (ms[k] === undefined) delete s[k]; else s[k] = clone(ms[k]);
+      n++;
+    }
+    return n;
+  }
+
   /* ---------- eşitleme motoru ---------- */
   const NET_RE = /failed to fetch|networkerror|network request failed|load failed|timeout|offline|ECONNRE|ENOTFOUND|fetch failed/i;
   const isOffline = (e) => !!(e && (e.offline || NET_RE.test(String(e.message || e))));
@@ -209,9 +242,11 @@
      * @param o.onChange    uzaktan veri uygulanınca çağrılır (arayüzü yenilemek için)
      * @param o.onStatus    durum değişince çağrılır
      * @param o.deviceLabel/platform  cihaz kaydı için
+     * @param o.lock        (fn) => aynı tarayıcıdaki sekmeleri sıraya koyar (isteğe bağlı)
+     * @param o.beforeSync  sırası gelince, eşitlemeden hemen önce çağrılır; false dönerse eşitleme yapılmaz
      */
     constructor(o) {
-      Object.assign(this, { onChange() {}, onStatus() {}, flushLocal() {}, deviceLabel: null, platform: null }, o);
+      Object.assign(this, { onChange() {}, onStatus() {}, flushLocal() {}, beforeSync() {}, lock: (fn) => fn(), deviceLabel: null, platform: null }, o);
       this.base = new Map();
       this.kv = { since: 0, rejected: {}, blobsUp: [], lastSyncAt: 0, deviceOkAt: 0 };
       this.running = false; this.again = false;
@@ -220,13 +255,17 @@
       this.status = { state: 'idle', pending: 0, notices: [], lastSyncAt: 0, message: '', role: null, writable: true };
     }
 
-    async init() {
+    async init() { await this._loadState(); return this; }
+
+    /* Base/kv sekmeler arasında ortaktır: diğer sekme eşitlediyse bellekteki kopya eskidir. Eski base ile fark almak, diğer sekmenin
+       indirdiği kaydı "yerel değişiklik" sanıp başka cihazın yeni düzenlemesini ezerdi; bu yüzden her eşitlemenin başında yeniden okunur. */
+    async _loadState() {
       const s = await this.state.load();
+      if (s.failed) return;                                              // okunamadı: bellektekiyle devam
       this.base = new Map(Array.isArray(s.base) ? s.base : Object.entries(s.base || {}));
       Object.assign(this.kv, s.kv || {});
       this.kv.rejected = this.kv.rejected || {};
       this.kv.blobsUp = this.kv.blobsUp || [];
-      return this;
     }
 
     clearNotices() { this.notices = []; this._set(this.status.state); }
@@ -438,8 +477,13 @@
       if (this.running) { this.again = true; return this.status; }
       this.running = true; this.changedFlag = false;
       this._set('syncing');
+      return this.lock(() => this._sync());
+    }
+    async _sync() {
       let retried = false;
       try {
+        if (this.beforeSync() === false) return this.status;
+        await this._loadState();
         for (;;) {
           try {
             this.info = await this.transport.licenseInfo(this.ws);
@@ -479,6 +523,6 @@
     _safePending() { try { return this.pendingCount(); } catch (e) { return 0; } }
   }
 
-  SS.syncCore = { COLLS, SHARED_DEFAULTS, canon, eq, merge3, toRecords, normalize, canWrite, groupOf, LocalIndex, Engine, isOffline };
+  SS.syncCore = { COLLS, SHARED_DEFAULTS, canon, eq, merge3, applyDelta, toRecords, normalize, canWrite, groupOf, LocalIndex, Engine, isOffline };
   if (typeof module !== 'undefined' && module.exports) module.exports = SS.syncCore;
 })(typeof window !== 'undefined' ? window : globalThis);

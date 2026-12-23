@@ -1,4 +1,4 @@
-/* Şantiye Şefi — güvenlik ağı
+/* E-Sefim — güvenlik ağı
    1) Geri al: onaylı her silme/sıfırlama işleminden sonra 9 sn boyunca tek dokunuşla eski hâline döner (silinen fotoğraflar dahil).
    2) Sürüm geçmişi: kayıtların otomatik anlık görüntüleri bu cihazda (IndexedDB) saklanır; Ayarlar'dan herhangi bir ana geri dönülür.
    Fotoğraf / belge / çizim dosyaları anlık görüntüye girmez (kendi deposunda durur); kayıtlar girer. */

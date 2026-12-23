@@ -1,4 +1,4 @@
-/* Şantiye Şefi — Web Audio API ile yumuşak, minnoş arayüz sesleri (harici dosya yok)
+/* E-Sefim — Web Audio API ile yumuşak, minnoş arayüz sesleri (harici dosya yok)
    Tüm sesler sinüs dalgası, yavaş atak, alçak geçiren filtre ve çok düşük ses seviyesiyle üretilir:
    sert / tiz bir ton yok; baloncuk ve müzik kutusu benzeri tatlı tıngırtılar. */
 (function () {

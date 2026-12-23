@@ -1,4 +1,4 @@
-/* Şantiye Şefi — ilk açılış karşılama akışı ("Bana ne ile hitap etmek istersiniz?") ve eski örnek veri temizliği */
+/* E-Sefim — ilk açılış karşılama akışı ("Bana ne ile hitap etmek istersiniz?") ve eski örnek veri temizliği */
 (function () {
   const SS = window.SS, U = SS.U, ui = SS.ui, esc = U.esc;
   const W = (SS.welcome = {});
@@ -52,7 +52,7 @@
     };
     const step1 = () => {
       root.innerHTML = `<div class="wl"><div class="wl-card">${art()}<div class="wl-body"><div class="wl-step">
-        <div><h1>Şantiye Şefi'ne hoş geldiniz</h1><p style="margin-top:6px">Şantiyenizin harcama, stok, personel, hakediş ve satış işlerini tek yerden yönetin. Her şey bu cihazda, sizde kalır.</p></div>
+        <div><h1>E-Sefim'e hoş geldiniz</h1><p style="margin-top:6px">Şantiyenizin harcama, stok, personel, hakediş ve satış işlerini tek yerden yönetin. Her şey bu cihazda, sizde kalır.</p></div>
         <div class="wl-q" id="wlQ">Bana ne ile hitap etmek istersiniz?</div>
         <input class="wl-in" id="wlName" type="text" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Adınız veya lakabınız" aria-labelledby="wlQ" value="${esc(name)}">
         <div class="wl-chips">${NAMES.map((n) => `<button type="button" class="chip" data-nm="${n}">${n}</button>`).join('')}</div>

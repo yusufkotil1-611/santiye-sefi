@@ -25,7 +25,7 @@
   }
 
   function quick() {
-    const q = [['exp.new', 'receipt', 'Harcama Gir', 'brand'], ['stock.in', 'box', 'Malzeme Girişi', 'ok'], ['stock.out', 'arrowUp', 'Malzeme Çıkışı', 'warn'], ['wf.today', 'users', 'Puantaj Al', 'info'], ['diary.new', 'book', 'Defter Yaz', 'brand'], ['safety.check', 'shield', 'İSG Kontrolü', 'ok'], ['punch.new', 'flag', 'Eksik / Kusur', 'bad'], ['mach.log', 'truck', 'Makine Kaydı', 'info']];
+    const q = [['exp.new', 'receipt', 'Harcama Gir', 'brand'], ['stock.in', 'box', 'Malzeme Girişi', 'ok'], ['stock.out', 'arrowUp', 'Malzeme Çıkışı', 'warn'], ['wf.today', 'users', 'Puantaj Al', 'info'], ['diary.new', 'book', 'Defter Yaz', 'brand'], ['safety.check', 'shield', 'İSG Kontrolü', 'ok'], ['punch.new', 'flag', 'Eksik / Kusur', 'bad'], ['appt.new', 'calendar', 'Randevu Ver', 'info']];
     return `<div class="card pad"><div class="card-h flush"><h3>Hızlı İşlemler</h3></div><div class="qgrid">${q.map(([a, i, t, tn]) => `<button class="qbtn" data-action="${a}"><span class="kpi-ic tone-${tn}">${I(i)}</span><span>${t}</span></button>`).join('')}</div></div>`;
   }
 
@@ -114,13 +114,33 @@
       <div><div class="section-t" style="margin-bottom:10px">Neler yapabilirsiniz?</div><div class="feat-grid">${[['receipt', 'brand', 'Harcama & ödeme', 'Vade, gecikme, firma cari hesapları', 'expenses'], ['box', 'ok', 'Stok & satın alma', 'Kritik seviye ve tükenme tahmini', 'stock'], ['users', 'info', 'Puantaj & maaş', 'Tek dokunuşla yevmiye hesabı', 'workforce'], ['cube', 'info', 'Beton & numune', '7/28 gün kırım takvimi', 'concrete'], ['calculator', 'warn', 'Rehber & hesaplar', 'Beton, demir, tuğla metrajı', 'guide'], ['note', 'brand', 'Form & tutanaklar', 'İSG, kaza, kabul formları (PDF)', 'forms']].map(([ic, tn, t, d, r]) => `<a class="feat" href="#/${r}"><span class="kpi-ic tone-${tn}">${I(ic)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div></div></div>`;
   }
   /* WhatsApp / paylaşım için günlük özet metni */
+  /* Bugünün programı: randevu, görev, ödeme, tahsilat, kırım… (yalnızca kaydı olan günler) */
+  function programCard() {
+    const t = U.today(), ev = C.events(t, t), next = ev.length < 4 ? C.events(U.addDays(t, 1), U.addDays(t, 7)).filter((e) => !e.done).slice(0, 5 - ev.length) : [];
+    return `<div class="card"><div class="card-h"><h3>Bugünün Programı</h3><a class="btn sm ghost" href="#/calendar">Takvim ${I('chevR')}</a></div><div class="card-b"><div class="ag">${ev.slice(0, 7).map(SS.agendaRow).join('') || '<p class="muted" style="padding:4px 8px">Bugün için randevu, görev veya vade yok.</p>'}${ev.length > 7 ? `<a class="sub" href="#/calendar" style="padding:4px 8px">+${ev.length - 7} kayıt daha</a>` : ''}</div>
+      ${next.length ? `<p class="sub" style="margin:10px 8px 2px">Yaklaşan</p><div class="ag">${next.map((e) => SS.agendaRow(Object.assign({}, e, { sub: `${U.relDays(e.date)} · ${e.sub}` }))).join('')}</div>` : ''}<button class="btn soft" style="margin-top:10px" data-action="appt.new">${I('plus')}Randevu Ver</button></div></div>`;
+  }
+  /* Kısa durum: yeni modüllerden tek bakışta sayılar; kaydı olmayan satır gösterilmez */
+  function pulseCard() {
+    const D = SS.D, a = C.accidentStats(), bad = C.certList().filter((c) => C.certStatus(c) === 'bad').length, ls = C.leadStats(), op = C.scopeG('cheques').filter(C.chequeOpen), tk = C.scopeG('tickets').filter((x) => x.status !== 'Çözüldü').length, q = C.scopeG('quotes').filter((x) => C.quoteStatus(x) === 'Gönderildi').length;
+    const r = [
+      D.cash.length && ['cash', 'wallet', 'Kasa bakiyesi', U.money(C.cashBalance()), C.cashBalance() < 0 ? 'neg' : ''], op.length && ['cash', 'receipt', 'Bekleyen çek / senet', U.num(op.length)], q && ['quotes', 'file', 'Cevap bekleyen teklif', U.num(q)], ls.open && ['crm', 'phone', 'Takipteki aday müşteri', U.num(ls.open)], tk && ['crm', 'wrench', 'Açık servis talebi', U.num(tk)],
+      a.days != null && ['hse', 'shield', 'Kazasız gün', U.num(a.days), 'pos'], D.certs.length && ['docs', 'badge', 'Süresi dolan belge', U.num(bad), bad ? 'neg' : ''], D.visits.length && ['gate', 'gate', 'İçerideki ziyaretçi', U.num(C.visitInside().length)], D.assets.length && ['assets', 'tool', 'Zimmetteki demirbaş', U.num(C.custodyOpen().length)],
+    ].filter((x) => x && ui.modOn({ id: x[0] }));
+    return `<div class="card"><div class="card-h"><h3>Kısa Durum</h3></div><div class="card-b"><div class="ag">${r.map(([to, i, l, v, c]) => `<a class="ag-i" href="#/${to}"><span class="muted">${I(i)}</span><span class="grow">${l}</span><b class="${c || ''}">${v}</b></a>`).join('') || '<p class="muted">Kasa, teklif, belge ve ziyaretçi kayıtları girildikçe burada özetlenir.</p>'}</div></div></div>`;
+  }
+  const CARDS = [['wx', 'Hava durumu'], ['kpi', 'Özet rakamlar'], ['program', 'Bugünün programı'], ['alerts', 'Uyarılar'], ['cash', 'Nakit akışı'], ['pulse', 'Kısa durum'], ['expense', 'Harcama dağılımı'], ['sales', 'Satış'], ['ai', 'Şantiye AI'], ['projects', 'Şantiyeler'], ['today', 'Bugün sahada']];
+  const on = (k) => !(SS.cfg.dashHidden || []).includes(k);
+  const row = (cls, l) => { const x = l.filter(([k]) => on(k)); return !x.length ? '' : x.length === 1 ? x[0][1]() : `<div class="grid ${x.length === l.length ? cls : 'g-2'}">${x.map((y) => y[1]()).join('')}</div>`; };
+  SS.actions['dash.edit'] = () => ui.form({ title: 'Ana sayfayı düzenle', cls: 'small', values: Object.fromEntries(CARDS.map(([k]) => ['k_' + k, on(k)])), fields: CARDS.map(([k, l]) => ({ name: 'k_' + k, label: '', type: 'check', text: l })), onSubmit(v) { SS.cfg.dashHidden = CARDS.map((c) => c[0]).filter((k) => !v['k_' + k]); SS.store.save(); ui.rerender(); ui.toast('Ana sayfa düzenlendi'); } });
+
   function dailyText() {
     const t = U.today(), pid = C.active(), name = pid === 'all' ? 'Tüm şantiyeler' : ui.projectName(pid), pr = C.presentToday(), dr = C.scope('diary').find((d) => d.date === t), sf = C.scope('safety').find((d) => d.date === t);
     const exp = C.expenses({ from: t, to: t }), mv = SS.D.movements.filter((m) => m.date === t && (pid === 'all' || m.projectId === pid)), al = C.alerts().filter((a) => a.level !== 'info').slice(0, 4);
     return [`🏗️ ${SS.cfg.company || 'Şantiye'} — ${name}`, `📅 ${U.fmtDateLong(t)}`, '',
       `👷 Sahada: ${pr.heads} kişi${pr.total ? ` (puantaj ${pr.marked}/${pr.total})` : ''}`, dr ? `🌤️ Hava: ${dr.weather}${dr.temp != null && dr.temp !== '' ? ' ' + dr.temp + '°C' : ''}${dr.stopped ? ` · iş durması ${dr.stopHours} sa` : ''}` : '', dr && dr.work ? `🔨 Yapılan işler: ${dr.work}` : '',
       mv.length ? `📦 Malzeme: ${mv.map((m) => { const x = SS.D.materials.find((y) => y.id === m.materialId) || {}; return `${m.type === 'giris' ? '+' : '-'}${U.num(m.qty, 1)} ${x.unit || ''} ${x.name || ''}`; }).join(', ')}` : '', exp.length ? `💸 Bugünkü harcama: ${U.money(U.sum(exp, (e) => e.amount))} (${exp.length} kalem)` : '', sf ? `🦺 İSG skoru: %${sf.score}` : '',
-      al.length ? '\n⚠️ Dikkat:\n' + al.map((a) => `• ${a.title}`).join('\n') : '', `\n— ${SS.cfg.user} · Şantiye Şefi`].filter((x) => x !== '').join('\n');
+      al.length ? '\n⚠️ Dikkat:\n' + al.map((a) => `• ${a.title}`).join('\n') : '', `\n— ${SS.cfg.user} · E-Sefim`].filter((x) => x !== '').join('\n');
   }
   SS.actions['dash.share'] = () => ui.share(dailyText());
   SS.actions['dash.hideGuide'] = () => { SS.cfg.guideHidden = true; SS.store.save(); ui.rerender(); };
@@ -136,20 +156,19 @@
       const prev = U.sum(C.expenses({ from: U.monthStart(U.monthKey(U.addMonths(U.monthStart(mk), -1))), to: U.addDays(U.monthStart(mk), -1) }), (e) => e.amount);
       const od = C.expenses().filter((e) => C.expStatus(e) === 'Gecikmiş');
       return `<div class="page">
-        ${ui.head({ title: `${g}, ${esc(SS.cfg.user)}`, sub: U.fmtDateLong(U.today()), actions: `<button class="btn" data-action="dash.share" title="Günün özetini WhatsApp veya başka uygulamayla paylaş">${I('send')}Günü Paylaş</button><a class="btn" href="#/reports">${I('chart')}Rapor Al</a><a class="btn primary" href="#/ai">${I('sparkles')}Şantiye AI</a>` })}
+        ${ui.head({ title: `${g}, ${esc(SS.cfg.user)}`, sub: U.fmtDateLong(U.today()), actions: `<button class="btn ghost" data-action="dash.edit">${I('grid')}Düzenle</button><button class="btn" data-action="dash.share" title="Günün özetini WhatsApp veya başka uygulamayla paylaş">${I('send')}Günü Paylaş</button><a class="btn" href="#/reports">${I('chart')}Rapor Al</a><a class="btn primary" href="#/ai">${I('sparkles')}Şantiye AI</a>` })}
         ${guideCard()}
         ${crit.length ? `<a class="banner bad" href="#/stock"><span class="pulse-dot"></span>${I('alert')}<span><b>${crit.length} malzeme kritik stok seviyesinin altında</b> — ${crit.slice(0, 3).map((m) => esc(m.name)).join(', ')}${crit.length > 3 ? '…' : ''}</span><em>Stoğa git ${I('chevR')}</em></a>` : ''}
         <div class="grid g-21">${hero()}${quick()}</div>
-        ${SS.wx ? SS.wx.card() : ''}
-        <div class="grid g-4 kpis">
+        ${SS.wx && on('wx') ? SS.wx.card() : ''}
+        ${on('kpi') ? `<div class="grid g-4 kpis">
           ${ui.kpi({ label: 'Bu ay gider', value: mtd, fmt: 'compact', icon: 'receipt', tone: 'brand', sub: prev ? `${mtd >= prev ? '↑' : '↓'} geçen ay ${U.compact(prev)}` : 'ay başından beri', href: '#/expenses' })}
           ${ui.kpi({ label: 'Ödenecek borç', value: t.payable + t.hakBorc, fmt: 'compact', icon: 'wallet', tone: od.length ? 'bad' : 'warn', sub: od.length ? `${od.length} ödeme gecikmiş` : 'vadeli ödemeler', href: '#/expenses' })}
           ${ui.kpi({ label: 'Tahsil edilecek', value: t.receivable, fmt: 'compact', icon: 'trend', tone: 'ok', sub: t.us.overdueN ? `${t.us.overdueN} taksit gecikmiş` : 'satış + hakediş alacağı', href: '#/sales' })}
           ${ui.kpi({ label: 'Bugün sahada', value: pr.heads, fmt: 'num', icon: 'hardhat', tone: 'info', sub: `${pr.marked}/${pr.total} puantaj girildi`, href: '#/workforce' })}
-        </div>
-        <div class="grid g-21">${cashCard()}${alertsCard(alerts)}</div>
-        <div class="grid g-3">${expenseCard()}${salesCard()}${aiCard()}</div>
-        <div class="grid g-2">${projectsCard()}${todayCard()}</div></div>`;
+        </div>` : ''}
+        ${row('g-21', [['program', programCard], ['alerts', () => alertsCard(alerts)]])}${row('g-21', [['cash', cashCard], ['pulse', pulseCard]])}
+        ${row('g-3', [['expense', expenseCard], ['sales', salesCard], ['ai', aiCard]])}${row('g-2', [['projects', projectsCard], ['today', todayCard]])}</div>`;
     },
   };
 })();

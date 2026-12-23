@@ -549,7 +549,7 @@
         + sec('Dikkat', bad.map((a) => `${esc(a.title)} — ${esc(a.text)}`))
         + sec('Önümüzdeki 7 gün', [...todos.slice(0, 4).map((x) => `${x.due < t ? '(gecikti) ' : U.fmtDateShort(x.due) + ': '}${esc(x.title)}`), ...tests.slice(0, 3).map(({ c, x }) => `${U.fmtDateShort(x.due)}: ${esc(c.element)} ${x.day}. gün numune kırımı`), pays.length ? `${pays.length} ödeme vadesi, toplam ${M(U.sum(pays, (e) => e.amount))}` : '']);
       if (r.label === 'son 7 gün' && SS.cfg.lastWeekly !== weekKey()) { SS.cfg.lastWeekly = weekKey(); SS.store.save(); }
-      return { html: `${head}${body || '<br>Bu dönem için kayıt bulunamadı.'}<br><span class="sub">— ${esc(SS.cfg.user || '')} · Şantiye Şefi</span>`, share: true, links: [L('PDF / Excel raporlar', 'reports')], chips: ['Şantiyeleri karşılaştır', 'Bütçeyi aşar mıyız?', 'Aylık rapor hazırla'] };
+      return { html: `${head}${body || '<br>Bu dönem için kayıt bulunamadı.'}<br><span class="sub">— ${esc(SS.cfg.user || '')} · E-Sefim</span>`, share: true, links: [L('PDF / Excel raporlar', 'reports')], chips: ['Şantiyeleri karşılaştır', 'Bütçeyi aşar mıyız?', 'Aylık rapor hazırla'] };
     },
     dupes() {
       const dup = C.dupExpenses(), odd = C.oddExpenses().slice(0, 5), neg = C.scope('materials').filter((m) => C.stock(m) < -1e-9);
@@ -701,7 +701,20 @@
     const res = scoped(proj && proj.id, () => top.it.run(n, r, raw, orig));
     return res ? out(res, top.it.id, { score: top.s }) : out(A.unknown(raw, n), 'unknown');
   }
+  /* Son çare: cümleyi kelime komşuluğuyla bütün olarak düzelten ortak motor (js/nlu.js) ve çizim bilgi bankası */
+  let deepL = null, deepV = null;
+  function deep(orig, ctx) {
+    const X = window.SSNlu; if (!X) return null; const V = vocab();
+    if (deepV !== V) { const g = { 1: [], 2: [], 3: [] }; V.forEach((p, w) => g[p].push(w)); deepL = X.lexicon([[TOPICS.flatMap((t) => t.q).join(' '), 3], [X.COMMON, 1], ...[1, 2, 3].map((p) => [g[p].join(' '), p])], TOPICS.flatMap((t) => t.q)); deepV = V; }
+    const f = X.fix(orig, deepL); if (!f.changes.length) return null; const fn = wordNums(f.n), r = core(fn, fn, fn + (/\?/.test(orig) ? ' ?' : ''), ctx); if (r.intent === 'unknown') return null;
+    r.html = `<span class="sub">Şunu anladım: ${esc(f.d)}</span><br>${r.html}`; r.fixed = fn; return r;
+  }
+  const know = (n, min, needDef) => { const k = SS.dwg && SS.dwg.know && !/\d/.test(n) ? SS.dwg.know(n) : null; return k && k.s >= min && (!needDef || k.def) ? { html: k.html, chips: k.chips, links: [L('Çizim Görüntüleyici', 'dwg')], intent: 'cizimbilgi', score: 9 } : null; };
   function answer(q, ctx) {
+    const n = N(q), k = (T.searchKb(n).score || 0) < 4 && know(n, 0.8, true); if (k) return k;
+    const r = answer1(q, ctx); return r.intent !== 'unknown' ? r : deep(String(q || '').trim(), ctx) || know(n, 0.6) || r;
+  }
+  function answer1(q, ctx) {
     const orig = String(q || '').trim();
     const raw = orig.replace(/²/g, '2').replace(/³/g, '3').replace(/₺\s*(\d[\d.,]*)/g, '$1 tl').replace(/(\d[\d.,]*)\s*₺/g, '$1 tl').replace(/(\d),(\d)/g, '$1.$2');
     const n = wordNums(N(raw)), res = core(n, raw, orig, ctx);
@@ -715,6 +728,8 @@
     return r2;
   }
   SS.ai = { answer, calcFromText };
+  /* Yeni modüllerin niyetleri js/views/ai-plus.js içinde eklenir */
+  SS.aiKit = { INTENTS, HARD, W, tbl, L, act, ul, parseDate, isAsk, findWorker, findFirm, findProj, defPid, N };
   /* Hafta sonuna doğru (cuma/cumartesi) haftalık raporu hatırlat; rapor bu hafta hazırlandıysa susar */
   const weekKey = () => U.addDays(U.today(), -((U.dow(U.today()) + 6) % 7));
   C.alertHooks.push((out, today) => {
@@ -785,7 +800,7 @@
   SS.actions['ai.ask'] = (el) => { send(el.dataset.q); const f = document.querySelector('[data-ai-form] input'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); };
   SS.actions['ai.act'] = (el) => { const a = el.dataset.act, fn = SS.actions[a]; if (!fn) return; if (ui.NEEDS_PROJECT.has(a) && !SS.D.projects.length) { ui.toast('Önce ilk şantiyenizi ekleyin', 'info'); return SS.actions['proj.new'](); } fn(el); };
   SS.actions['ai.copy'] = (el) => { const m = getMsg(el.dataset.mid); if (!m) return; try { navigator.clipboard.writeText(htmlToText(m.html)).then(() => ui.toast('Cevap kopyalandı')); } catch (e) { ui.toast('Kopyalanamadı', 'bad'); } };
-  SS.actions['ai.share'] = (el) => { const m = getMsg(el.dataset.mid); if (!m) return; const t = `Şantiye Şefi · ${U.fmtDate(U.today())}\n\n` + htmlToText(m.html); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else if (!ui.isApp()) window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); else { try { navigator.clipboard.writeText(t); ui.toast('Cevap kopyalandı'); } catch (e) { /* */ } } };
+  SS.actions['ai.share'] = (el) => { const m = getMsg(el.dataset.mid); if (!m) return; const t = `E-Sefim · ${U.fmtDate(U.today())}\n\n` + htmlToText(m.html); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else if (!ui.isApp()) window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); else { try { navigator.clipboard.writeText(t); ui.toast('Cevap kopyalandı'); } catch (e) { /* */ } } };
   SS.actions['ai.tel'] = (el) => { location.href = 'tel:' + String(el.dataset.tel).replace(/\s/g, ''); };
   SS.actions['ai.clear'] = () => { SS.ai.clearHistory(); ui.rerender(); ui.toast('Sohbet temizlendi', 'info'); };
   SS.actions['ai.topics'] = () => ui.sheet({ title: 'Neler sorabilirim?', noFocus: true, body: `<div class="topics">${TOPICS.map((t) => `<div><h4>${t.g}</h4><div class="chips">${t.q.map((q) => `<button class="chip" data-action="ai.ask" data-q="${esc(q)}" data-sheet-close>${esc(q)}</button>`).join('')}</div></div>`).join('')}</div>` });
@@ -796,6 +811,7 @@
   /* Şantiye AI'nın önerdiği kayıtları onaylanınca işler (düğme bir kez çalışır) */
   const doneBtn = (el, t = 'Kaydedildi') => { el.dataset.done = '1'; el.disabled = true; el.innerHTML = I('check') + t;
     const mb = el.closest('.bub'), mid = mb && mb.querySelector('.ai-tools [data-mid]'), msg = mid && getMsg(mid.dataset.mid); if (msg) { msg.done = `${t} · ${new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; persist(S()); } const box = el.closest('.ai-links'); if (box) box.querySelectorAll('[data-act="ai.saveExp"],[data-act="ai.payExp"],[data-act="ai.saveMove"],[data-act="ai.saveAtt"]').forEach((b) => { if (b !== el) b.disabled = true; }); ui.refreshBadges(); };
+  Object.assign(SS.aiKit, { TOPICS, SAVE_ACTS, done: (...a) => doneBtn(...a) });
   const parseJ = (el) => { try { return JSON.parse(el.dataset.json || 'null'); } catch (e) { return null; } };
   SS.actions['ai.saveExp'] = (el) => {
     const r = parseJ(el); if (el.dataset.done || !r) return; if (!SS.store.find('projects', r.projectId)) return ui.toast('Şantiye bulunamadı; formdan seçin', 'bad');

@@ -1,4 +1,4 @@
-/* Şantiye Şefi — tasarım sistemi: "Beton & Safran" */
+/* E-Sefim — tasarım sistemi: "Beton & Safran" */
 :root {
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --bg: #f4f3ef; --surface: #ffffff; --surface-2: #faf9f6; --ink: #16191d; --ink-2: #444c56; --muted: #66707b;
@@ -50,7 +50,8 @@ button { font: inherit; color: inherit; }
 .brand-t small { color: var(--side-mute); font-size: 12px; }
 .side-collapse { margin-left: auto; color: var(--side-mute); }
 .nav { flex: 1; overflow-y: auto; padding: 6px 12px 10px; scrollbar-width: thin; }
-.nav-gt { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--side-mute); padding: 16px 10px 6px; }
+.nav-gt { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--side-mute); padding: 16px 10px 6px; }
+.nav-gt .ic { width: 13px; height: 13px; opacity: .55; transition: transform .2s; } .nav-gt:hover { color: #fff; } .nav-g.shut .nav-gt .ic { transform: rotate(-90deg); } .app:not(.collapsed) .nav-g.shut .nav-i:not(.on) { display: none; }
 .nav-i { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--side-ink); font-weight: 600; font-size: 14.5px; transition: background .15s, color .15s; }
 .nav-i:hover { background: rgba(255, 255, 255, .06); color: #fff; }
 .nav-i.on { background: var(--side-on); color: #fff; }
@@ -106,7 +107,6 @@ button { font: inherit; color: inherit; }
   .tb-title h1 { font-size: 17px; white-space: nowrap; }
   .quick span { display: none; } .quick { padding: 0; width: 40px; min-height: 40px; justify-content: center; }
   .proj-sel { max-width: 150px; padding: 0 6px 0 9px; } .proj-sel select { max-width: 96px; font-size: 13px; } .proj-sel .ic { width: 17px; height: 17px; }
-  #themeBtn { display: none; }
   .view { padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); }
   .page-t { font-size: 21px; }
   .bottomnav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 38; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); }

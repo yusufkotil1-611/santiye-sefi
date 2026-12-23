@@ -1,4 +1,4 @@
-/* Şantiye Şefi — hesap: giriş / kayıt / şifre sıfırlama, firma seçimi, ilk bağlanış sihirbazı ve "Hesap & Lisans" ekranı
+/* E-Sefim — hesap: giriş / kayıt / şifre sıfırlama, firma seçimi, ilk bağlanış sihirbazı ve "Hesap & Lisans" ekranı
    (yalnızca js/config.js doldurulmuşsa çalışır; aksi halde uygulama yerel kipte kalır) */
 (function () {
   const SS = window.SS, U = SS.U, ui = SS.ui, I = ui.icon, esc = U.esc;
@@ -10,7 +10,7 @@
 
   const ROLE = { owner: 'Sahip', admin: 'Yönetici', chief: 'Şantiye Şefi', accountant: 'Muhasebe', viewer: 'İzleyici' };
   const ROLE_HINT = { admin: 'Her şeyi yönetir, ekip ekler', chief: 'Finans + saha kayıtları', accountant: 'Yalnızca finans kayıtları', viewer: 'Yalnızca görüntüler (terminal sayılmaz)' };
-  const COLL = { projects: 'Şantiye', tasks: 'Görev', firms: 'Firma', expenses: 'Harcama', contracts: 'Sözleşme', hakedis: 'Hakediş', customers: 'Müşteri', units: 'Daire', workers: 'Personel', advances: 'Avans', payrolls: 'Bordro', materials: 'Malzeme', movements: 'Stok hareketi', drawings: 'Çizim', diary: 'Defter kaydı', safety: 'İSG kaydı', punch: 'Eksik/kusur', machines: 'Makine', machineLogs: 'Makine kaydı', reports: 'Rapor', concrete: 'Beton kaydı', orders: 'Satın alma', todos: 'Görev', meetings: 'Toplantı', attendance: 'Puantaj', settings: 'Firma ayarları' };
+  const COLL = { projects: 'Şantiye', tasks: 'Görev', firms: 'Firma', expenses: 'Harcama', contracts: 'Sözleşme', hakedis: 'Hakediş', customers: 'Müşteri', units: 'Daire', workers: 'Personel', advances: 'Avans', payrolls: 'Bordro', materials: 'Malzeme', movements: 'Stok hareketi', drawings: 'Çizim', diary: 'Defter kaydı', safety: 'İSG kaydı', punch: 'Eksik/kusur', machines: 'Makine', machineLogs: 'Makine kaydı', reports: 'Rapor', concrete: 'Beton kaydı', orders: 'Satın alma', todos: 'Görev', meetings: 'Toplantı', appts: 'Randevu', leads: 'Aday müşteri', tickets: 'Servis talebi', quotes: 'Teklif', bids: 'Teklif karşılaştırma', cash: 'Kasa hareketi', cheques: 'Çek/senet', recurring: 'Sabit gider', visits: 'Kapı kaydı', certs: 'Personel belgesi', leaves: 'İzin', assets: 'Demirbaş', custody: 'Zimmet', risks: 'Risk kaydı', incidents: 'Olay kaydı', talks: 'İşbaşı konuşması', letters: 'Evrak', attendance: 'Puantaj', settings: 'Firma ayarları' };
 
   SS.css(`
   .wl-err{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);font-size:13.5px;font-weight:600}
@@ -55,7 +55,7 @@
 
     function draw() {
       if (mode === 'login') {
-        wlShell(`<div><h1>Şantiye Şefi</h1><p style="margin-top:6px">Hesabınıza giriş yapın</p></div>
+        wlShell(`<div><h1>E-Sefim</h1><p style="margin-top:6px">Hesabınıza giriş yapın</p></div>
           <input class="wl-in sm" id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="E-posta adresi" value="${esc(email)}" aria-label="E-posta">
           <input class="wl-in sm" id="acPw" type="password" autocomplete="current-password" placeholder="Şifre" aria-label="Şifre">
           ${errBox()}${pre.notice ? `<div class="wl-info">${esc(pre.notice)}</div>` : ''}
@@ -321,7 +321,7 @@
     return `<div class="card pad stack"><div class="row between wrap"><h3>${esc(i.plan.name)} paketi</h3><span class="badge ${tone}">${esc(stateTxt)}</span></div>
       <dl class="acct-kv"><dt>Firma</dt><dd>${esc(i.workspace.name)}</dd><dt>Rolünüz</dt><dd>${esc(ROLE[i.role] || i.role)}</dd>
         ${L.current_period_end ? `<dt>Dönem sonu</dt><dd>${dt(L.current_period_end)} · ${L.billing_period === 'yearly' ? 'yıllık' : 'aylık'}</dd>` : ''}
-        <dt>Şantiye AI</dt><dd>${i.plan.ai_questions_per_terminal} soru / terminal / ay${i.plan.ai_deep_per_terminal ? ` + ${i.plan.ai_deep_per_terminal} derin analiz` : ''}</dd></dl>
+        <dt>Şantiye AI</dt><dd>Tüm paketlerde dahil</dd></dl>
       <div class="acct-use">
         ${row('Terminal (kullanıcı)', T.reserved, T.limit, `${T.members} / ${T.limit}${T.reserved > T.members ? ` <small class="muted">(+${T.reserved - T.members} bekleyen davet)</small>` : ''}`)}
         ${i.viewers.limit ? row('Ücretsiz izleyici', i.viewers.reserved, i.viewers.limit, `${i.viewers.reserved} / ${i.viewers.limit}`) : ''}
@@ -403,11 +403,11 @@
   A_['acct.notices.clear'] = () => { if (C().engine) C().engine.clearNotices(); V.paintSync(); };
 
   function showInvite(r, role) {
-    const code = r.token, body = `Şantiye Şefi'ne katılmanız için davet edildiniz (${ROLE[role]}).\n\n1) Uygulamayı açın, ${r.email} adresiyle hesap oluşturun\n2) "Firmanızı kurun" ekranında "Davet kodu" alanına şunu yapıştırın:\n\n${code}\n\nKod ${dt(r.expires_at)} tarihine kadar geçerlidir.`;
+    const code = r.token, body = `E-Sefim'e katılmanız için davet edildiniz (${ROLE[role]}).\n\n1) Uygulamayı açın, ${r.email} adresiyle hesap oluşturun\n2) "Firmanızı kurun" ekranında "Davet kodu" alanına şunu yapıştırın:\n\n${code}\n\nKod ${dt(r.expires_at)} tarihine kadar geçerlidir.`;
     ui.sheet({
       title: 'Davet hazır', cls: 'small', noFocus: true,
       body: `<p class="confirm-p"><b>${esc(r.email)}</b> için davet ${r.emailed ? 'oluşturuldu ve <b>e-postayla gönderildi</b>' : 'kodu oluşturuldu'}. ${r.emailed ? 'E-postadaki bağlantı daveti kabul ettirir; kod aşağıda yedek olarak da durur.' : 'Kodu kişiye iletin.'} Yalnızca bu e-posta adresiyle açılan hesap kullanabilir.</p><div class="acct-code" id="invCode">${esc(code)}</div><p class="wl-fine" style="margin-top:10px">Güvenlik için kod yalnızca şimdi gösterilir.${r.emailed ? '' : ' (E-posta ile otomatik gönderim, yönetici ayarlarını yapınca açılır.)'}</p>`,
-      footer: `<a class="btn ghost" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Şantiye Şefi daveti')}&body=${encodeURIComponent(body)}">E-posta ile gönder</a><button class="btn primary" id="invCopy">${I('copy')}Kodu kopyala</button>`,
+      footer: `<a class="btn ghost" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('E-Sefim daveti')}&body=${encodeURIComponent(body)}">E-posta ile gönder</a><button class="btn primary" id="invCopy">${I('copy')}Kodu kopyala</button>`,
       mount(el) { el.parentElement.querySelector('#invCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); ui.toast('Kod kopyalandı'); } catch (e) { const r2 = document.createRange(); r2.selectNodeContents($('#invCode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r2); ui.toast('Kodu seçili metinden kopyalayın', 'info'); } }; },
     });
   }

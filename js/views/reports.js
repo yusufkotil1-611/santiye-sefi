@@ -115,6 +115,20 @@
     { k: 'sales', t: 'Satış & Tahsilat', d: 'Satılan daireler, tahsilat durumu ve geciken taksitler', i: 'tag' },
     { k: 'contracts', t: 'Sözleşme Listesi', d: 'Tüm sözleşmeler, süreler, ilerleme ve bakiyeler', i: 'file' },
     { k: 'machines', t: 'Makine Parkı', d: 'Çalışma saati, yakıt tüketimi ve bakım durumu', i: 'truck' },
+    { k: 'cashplan', t: 'Nakit Planı', d: 'Haftalık giriş, çıkış ve tahmini bakiye', i: 'trend' },
+    { k: 'cash', t: 'Kasa Defteri', d: 'Kasa giriş ve çıkışları, imza alanlı', i: 'wallet' },
+    { k: 'cheques', t: 'Çek / Senet', d: 'Alınan ve verilen çekler, vadeler', i: 'receipt' },
+    { k: 'quotes', t: 'Teklif Listesi', d: 'Verilen teklifler ve sonuçları', i: 'file' },
+    { k: 'leads', t: 'Aday Müşteriler', d: 'Aşama, kaynak ve sonraki temas', i: 'phone' },
+    { k: 'tickets', t: 'Servis Talepleri', d: 'Satış sonrası arıza ve termin listesi', i: 'wrench' },
+    { k: 'appts', t: 'Randevular', d: 'Son 30 gün ve ilerideki randevular', i: 'calendar' },
+    { k: 'certs', t: 'Personel Belgeleri', d: 'Geçerlilik tarihleri ve eksik belgeler', i: 'badge' },
+    { k: 'leaves', t: 'İzin Listesi', d: 'İzin talepleri ve onaylar', i: 'sun' },
+    { k: 'risks', t: 'Risk Değerlendirmesi', d: '5×5 matris puanları ve önlemler', i: 'shield' },
+    { k: 'incidents', t: 'Olay Kayıtları', d: 'İş kazası, ramak kala ve önlemler', i: 'alert' },
+    { k: 'visits', t: 'Ziyaretçi Kayıtları', d: 'Şantiye giriş ve çıkışları', i: 'gate' },
+    { k: 'assets', t: 'Demirbaş Listesi', d: 'Aletler, değerleri ve kimde oldukları', i: 'tool' },
+    { k: 'letters', t: 'Evrak Defteri', d: 'Gelen ve giden yazılar', i: 'mail' },
   ];
   function previewBody() {
     const s = ui.vs('reports', { type: 'daily', date: U.today() }), def = R.build(s.type), card = CARDS.find((c) => c.k === s.type);

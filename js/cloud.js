@@ -1,4 +1,4 @@
-/* Şantiye Şefi — bulut katmanı: Supabase girişi, RPC çağrıları, senkron motoru bağlantısı
+/* E-Sefim — bulut katmanı: Supabase girişi, RPC çağrıları, senkron motoru bağlantısı
    (js/config.js boşsa hiçbir şey yapmaz; uygulama yerel kipte çalışmaya devam eder)
 
    Çevrimdışı ilke: yerel veri her zaman esastır. Oturum açıldıktan sonra uygulama internetsiz açılabilir;
@@ -206,9 +206,10 @@
     return {
       async load() {
         const db = await open(); if (!db) return { kv: mem.kv, base: [...mem.base] };
-        const [kvRows, baseRows] = await Promise.all(['kv', 'base'].map((s) => new Promise((res) => { const rq = db.transaction(s).objectStore(s).getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => res([]); })));
+        let failed = false;
+        const [kvRows, baseRows] = await Promise.all(['kv', 'base'].map((s) => new Promise((res) => { const rq = db.transaction(s).objectStore(s).getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => { failed = true; res([]); }; })));
         const kv = (kvRows.find((r) => r.k === 'kv') || {}).v || {};
-        return { kv, base: baseRows.map((r) => [r.k, r.v]) };
+        return { kv, base: baseRows.map((r) => [r.k, r.v]), failed };
       },
       async saveBase(ups, dels) {
         const db = await open();
@@ -223,7 +224,7 @@
   }
   C.clearLocal = async (ws) => {
     lsDel(C.storeKey(ws)); lsDel(`santiyesefi.device.${ws}`); lsDel(`santiyesefi.owner.${ws}`);
-    for (const n of [C.blobDb(ws), C.syncDb(ws)]) { try { indexedDB.deleteDatabase(n); } catch (e) { /* */ } }
+    for (const n of [C.blobDb(ws), C.blobDb(ws) + '-cad', C.syncDb(ws)]) { try { indexedDB.deleteDatabase(n); } catch (e) { /* */ } }
   };
 
   /* ---------- senkron motoru için aktarım ---------- */
@@ -261,11 +262,14 @@
   C.onFlush = () => { if (!internal) C.kick(); };
   C.syncNow = () => { if (!C.engine) return Promise.resolve(C.status); lastRun = Date.now(); return C.engine.sync(); };
 
-  function doRefresh() {
-    try { SS.ui.fillProjSel && SS.ui.fillProjSel(); SS.ui.rerender(); } catch (e) { console.error(e); }
-  }
-  C.refreshUI = () => { if (document.querySelector('.layer')) C._later = true; else doRefresh(); };      // form açıkken kullanıcının ekranı bozulmaz
-  setInterval(() => { if (C._later && !document.querySelector('.layer')) { C._later = false; doRefresh(); } }, 1500);
+  C.refreshUI = () => SS.ui.refreshSoon();      // form açıkken kullanıcının ekranı bozulmaz
+
+  /* Aynı tarayıcıdaki sekmeler sırayla eşitlenir (base ve cihaz kimliği ortak). Tarayıcı desteklemiyorsa ya da diğer sekme 30 sn'de bitiremediyse beklenmez. */
+  const tabLock = (ws) => (fn) => {
+    if (!navigator.locks) return fn();
+    let ran = false; const run = () => { ran = true; return fn(); }, ab = new AbortController(), t = setTimeout(() => ab.abort(), 30000);
+    return navigator.locks.request(C.syncDb(ws), { signal: ab.signal }, () => { clearTimeout(t); return run(); }).catch((e) => { clearTimeout(t); if (ran) throw e; return run(); });
+  };
 
   C.onStatus = (st) => {
     C.status = st;
@@ -287,7 +291,7 @@
     C.engine = await new SS.syncCore.Engine({
       ws, deviceKey: C.deviceKey(ws), getData: () => SS.D, flushLocal, transport: C.transport, state: idbState(ws), blobs: blobAdapter,
       deviceLabel: C.deviceLabel(), platform: window.AndroidBridge ? 'android-app' : 'web',
-      onChange: C.refreshUI, onStatus: C.onStatus,
+      onChange: C.refreshUI, onStatus: C.onStatus, lock: tabLock(ws), beforeSync: () => { SS.store.take(); return !SS.store.frozen; },
     }).init();
     window.addEventListener('online', () => C.kick(500));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastRun > 15000) C.kick(800); });

@@ -1,4 +1,4 @@
-/* Şantiye Şefi — bağımlılıksız SVG grafikler (donut, çubuk, halka, çizgi) */
+/* E-Sefim — bağımlılıksız SVG grafikler (donut, çubuk, halka, çizgi) */
 (function () {
   const SS = window.SS, U = SS.U, esc = U.esc;
   const G = (SS.charts = {});

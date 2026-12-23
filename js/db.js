@@ -1,8 +1,8 @@
-/* Şantiye Şefi — kalıcı veri katmanı: LocalStorage (kayıtlar) + IndexedDB (görsel / belge / çizim dosyaları) */
+/* E-Sefim — kalıcı veri katmanı: LocalStorage (kayıtlar) + IndexedDB (görsel / belge / çizim dosyaları) */
 (function () {
   const SS = window.SS;
   const KEY = 'santiyesefi.v1';
-  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings'];
+  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters'];
 
   const S = (SS.store = {
     data: null,
@@ -12,15 +12,16 @@
     load() {
       try {
         const raw = localStorage.getItem(this.key);
-        if (raw) { this.data = JSON.parse(raw); this.ensure(); return true; }
+        this._mark(raw); this._prev = null;
+        if (raw) { this.data = JSON.parse(raw); this._seen.h = this.data._h || []; this.ensure(); return true; }
       } catch (e) { console.warn('Veri okunamadı', e); }
       return false;
     },
     ensure() {
-      const d = this.data;
+      const d = this.data; delete d._h;   // yazım geçmişi yalnızca depodaki metinde durur
       COLLS.forEach((c) => { if (!Array.isArray(d[c])) d[c] = []; });
       d.attendance = d.attendance || {};
-      d.settings = Object.assign({ company: '', user: '', onboarded: false, sound: true, theme: 'auto', activeProject: 'all', fuelPrice: 44.5, overtime: 1.5, sidebar: false, city: '', lastBackup: '', wxOn: false }, d.settings);
+      d.settings = Object.assign({ company: '', user: '', onboarded: false, sound: true, theme: 'auto', activeProject: 'all', fuelPrice: 44.5, overtime: 1.5, sidebar: false, city: '', lastBackup: '', wxOn: false, workStart: '08:00', workEnd: '18:00', workDays: [1, 2, 3, 4, 5, 6], hiddenMods: [], closedNav: [], dashHidden: [], bankBalance: 0, certReq: ['İSG eğitimi', 'Sağlık raporu', 'SGK işe giriş', 'Mesleki yeterlilik (MYK)'] }, d.settings);
     },
     fresh() { this.data = { settings: {}, attendance: {} }; this.ensure(); },
     /* Önceki sürümlerin otomatik yüklediği örnek (demo) veri var mı? */
@@ -51,22 +52,58 @@
       this._t = setTimeout(() => { this._t = null; this.flush(); }, 120);   // _t sıfırlanır: aksi halde sayfa kapanırken gereksiz yeniden yazma olur
     },
     frozen: false,   // çıkış yapılırken true: hiçbir yazma yerel depoyu yeniden oluşturamaz
+    /* ---- Aynı tarayıcıda birden çok sekme ----
+       Bütün veri tek anahtarda durduğu için, yazmadan önce ve "storage" olayında diğer sekmenin yazdıkları kayıt kayıt birleştirilir.
+       _seen: depoda en son gördüğümüz metin (birleştirmenin ortak atası), _prev: ondan önceki.
+       _h: yazım kimlikleri zinciri (en yeni başta). Diğer sekme bizim son yazdığımızı görmeden yazdıysa zincirde kimliğimiz yoktur;
+       o zaman eksik kayıtlar "silinmiş" sayılmaz ve birleşmiş hâl yeniden yazılır. */
+    _seen: null, _prev: null, gone: new Map(),
+    _mark(raw, h = []) { this._prev = this._seen; this._seen = { key: this.key, raw, h }; },
+    take() {
+      const s = this._seen, p = this._prev, core = SS.syncCore;
+      if (this.frozen || !this.data || !core || !s || s.key !== this.key) return;
+      const raw = localStorage.getItem(this.key); if (raw === s.raw) return;
+      if (raw === null) {   // bulut kipinde: diğer sekmede çıkış yapıldı; silinen kopya geri yazılmasın, giriş ekranına dönülsün
+        if (SS.cloud && SS.cloud.enabled) { this.frozen = true; clearTimeout(this._t); this._t = null; location.reload(); }
+        return;
+      }
+      try {
+        const remote = JSON.parse(raw), h = remote._h || [], knows = (x) => !x.h.length || h.includes(x.h[0]);
+        const from = knows(s) ? s : p && p.key === this.key && knows(p) ? p : null, base = (from && from.raw && JSON.parse(from.raw)) || {};
+        const n = core.applyDelta(this.data, base, remote, (c, id, el) => this.gone.set(c + '/' + id, el));
+        const u = SS.undo; if (u && u.snap) { const d = JSON.parse(u.snap); core.applyDelta(d, base, remote); u.snap = JSON.stringify(d); }   // "Geri al" diğer sekmenin kaydını silmesin
+        this._mark(raw, h);
+        if (from !== s) this.save();
+        if (n && SS.ui && SS.ui.refreshSoon) setTimeout(() => SS.ui.refreshSoon(), 0);
+      } catch (e) { console.warn('Diğer sekmenin verisi birleştirilemedi', e); }
+    },
     flush() {
       if (this.frozen) return;
-      try { localStorage.setItem(this.key, JSON.stringify(this.data)); }
+      this.take(); if (this.frozen) return;
+      clearTimeout(this._t); this._t = null;
+      try {
+        const s = this._seen, h = [SS.U.id('v'), ...(s && s.key === this.key ? s.h : [])].slice(0, 30), json = JSON.stringify(Object.assign({}, this.data, { _h: h }));
+        localStorage.setItem(this.key, json); this._mark(json, h);
+      }
       catch (e) { console.error(e); SS.ui && SS.ui.toast && SS.ui.toast('Tarayıcı depolama alanı doldu — yedek alıp eski kayıtları temizleyin.', 'bad'); return; }
       if (SS.cloud && SS.cloud.onFlush) SS.cloud.onFlush();   // bulut eşitlemesini zamanla (yalnızca bulut kipinde var)
     },
     list(c) { return this.data[c]; },
     find(c, id) { return this.data[c].find((x) => x.id === id); },
     add(c, obj, prefix) { if (!obj.id) obj.id = SS.U.id(prefix || c[0]); this.data[c].push(obj); this.save(); return obj; },
-    upd(c, id, patch) { const o = this.find(c, id); if (o) { Object.assign(o, patch); this.save(); } return o; },
+    upd(c, id, patch) {
+      let o = this.find(c, id);
+      if (!o && (o = this.gone.get(c + '/' + id))) { this.gone.delete(c + '/' + id); this.data[c].push(o); }   // form açıkken diğer sekmede silinmiş: yazılanlar kaybolmasın
+      if (o) { Object.assign(o, patch); this.save(); } return o;
+    },
     del(c, id) { const i = this.data[c].findIndex((x) => x.id === id); if (i >= 0) { const [o] = this.data[c].splice(i, 1); this.save(); return o; } },
     wipe() { localStorage.removeItem(this.key); },
   });
   /* Sekme kapanırken / arka plana geçerken bekleyen kaydı hemen yaz (debounce nedeniyle veri kaybını önler) */
   const flushNow = () => { if (S.data && S._t) { clearTimeout(S._t); S._t = null; S.flush(); } };
   window.addEventListener('pagehide', flushNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
+  window.addEventListener('storage', (e) => { if (e.key === null || e.key === S.key) S.take(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) S.take(); });   // geri/ileri önbelleğindeyken olay gelmez
   Object.defineProperty(SS, 'D', { get: () => S.data });
   Object.defineProperty(SS, 'cfg', { get: () => S.data.settings });
 
