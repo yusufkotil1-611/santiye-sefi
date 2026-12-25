@@ -39,6 +39,7 @@
   const showErr = (m) => { const e = $('#acErr'); if (e) { e.textContent = m || ''; e.hidden = !m; } };
   const legal = () => {
     const l = (url, t) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t}</a>` : `<span>${t}</span>`);
+    if (cfg.privacyUrl && !cfg.termsUrl) return l(cfg.privacyUrl, 'Gizlilik / KVKK Aydınlatma Metni');   // yayında olmayan bir metin onaylatılmaz
     return `${l(cfg.termsUrl, 'Kullanım Koşulları')} ve ${l(cfg.privacyUrl, 'Gizlilik / KVKK Aydınlatma Metni')}`;
   };
   async function guarded(btn, label, fn) {

@@ -16,7 +16,7 @@ window.SS_CONFIG = {
   emailInvites: false,
   /* Hukuki sayfa adresleri (Faz 3'te site yayınlanınca doldurulur); boşsa metin bağlantısız görünür */
   termsUrl: '',
-  privacyUrl: '',
+  privacyUrl: 'https://e-sefim.shop/gizlilik-kvkk.html',
 };
 (function () {
   const c = window.SS_CONFIG; if (c.launched) return;

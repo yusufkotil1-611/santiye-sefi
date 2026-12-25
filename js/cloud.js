@@ -36,7 +36,7 @@
     [/Invalid login credentials/i, 'E-posta veya şifre hatalı'],
     [/Email not confirmed/i, 'E-posta adresiniz henüz doğrulanmadı — e-postanıza gelen kodu girin'],
     [/token.*(expired|invalid)|otp_expired/i, 'Kod hatalı veya süresi dolmuş. Son gelen e-postadaki kodu girin ya da yeni kod isteyin'],
-    [/already registered|already been registered/i, 'Bu e-posta adresi zaten kayıtlı — giriş yapmayı deneyin'],
+    [/already registered|already been registered/i, 'Bu e-posta adresi zaten kayıtlı. Giriş yapın; şifrenizi bilmiyorsanız “Şifremi unuttum”a basın'],
     [/at least \d+ char|weak_password|Password should/i, 'Şifre en az 10 karakter olmalı'],
     [/same.*password|different from the old/i, 'Yeni şifre eskisinden farklı olmalı'],
     [/rate limit|too many|over_.*_rate_limit|security purposes/i, 'Çok sık denediniz, biraz bekleyip tekrar deneyin'],
@@ -83,6 +83,8 @@
   C.signUp = async (email, password, displayName) => {
     const { data, error } = await client.auth.signUp({ email, password, options: { data: { display_name: displayName || '' }, emailRedirectTo: location.origin + location.pathname } });
     if (error) throw wrap(error);
+    /* Kayıtlı ve onaylı adreste Supabase hata vermez, e-posta da göndermez; kimliksiz (identities: []) bir kullanıcı döndürür */
+    if (!data.session && data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error('User already registered');
     return { needsConfirm: !data.session, session: data.session };
   };
   C.signIn = async (email, password) => {
