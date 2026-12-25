@@ -15,7 +15,7 @@ window.SS_CONFIG = {
   /* true: davetler Edge Function (invite-send) ile e-postayla gönderilir. Fonksiyonlar dağıtılıp e-posta sağlayıcısı (RESEND_API_KEY) ayarlanınca açın. */
   emailInvites: false,
   /* Hukuki sayfa adresleri (Faz 3'te site yayınlanınca doldurulur); boşsa metin bağlantısız görünür */
-  termsUrl: '',
+  termsUrl: 'https://e-sefim.shop/kullanim-kosullari.html',
   privacyUrl: 'https://e-sefim.shop/gizlilik-kvkk.html',
 };
 (function () {
