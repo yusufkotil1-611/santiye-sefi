@@ -9,14 +9,9 @@
 window.SS_CONFIG = {
   supabaseUrl: 'https://sdqgtgcbxekxdhwhyypp.supabase.co',   // proje: santiye-sefi · Central EU (Frankfurt)
   supabaseAnonKey: 'sb_publishable_miFqPG55EGPRTv6EEHlPfw_9ADvb0-F',
-  /* LANSMAN KİLİDİ — false iken bulut kipi yalnızca şunlarda açılır:
-       • localhost / 127.0.0.1 (geliştirme)
-       • adres sonuna ?bulut=1 eklenerek açılan tarayıcı (o tarayıcıda hatırlanır; ?bulut=0 ile kapanır)
-     Diğer herkes (canlı site, APK) eskisi gibi yalnızca cihazda çalışır.
-     Neden: Supabase ücretsiz planın e-posta göndericisi yalnızca proje ekibine e-posta atar; kendi SMTP'miz (Resend)
-     bağlanmadan gerçek kullanıcılar doğrulama e-postası alamaz ve giriş yapamaz.
-     Resend SMTP bağlanıp uçtan uca denendikten sonra true yapın. */
-  launched: false,
+  /* LANSMAN KİLİDİ — 25.12.2026'da açıldı (Resend SMTP bağlandı): giriş herkes için zorunlu, veriler buluta eşitlenir.
+     false yapılırsa bulut yalnızca localhost'ta ve ?bulut=1 ile açılan tarayıcıda çalışır; diğer herkes yalnızca cihazında kullanır. */
+  launched: true,
   /* true: davetler Edge Function (invite-send) ile e-postayla gönderilir. Fonksiyonlar dağıtılıp e-posta sağlayıcısı (RESEND_API_KEY) ayarlanınca açın. */
   emailInvites: false,
   /* Hukuki sayfa adresleri (Faz 3'te site yayınlanınca doldurulur); boşsa metin bağlantısız görünür */

@@ -17,6 +17,7 @@
   .wl-info{padding:11px 13px;border-radius:12px;background:color-mix(in srgb,var(--info) 11%,var(--surface));color:var(--ink-2);font-size:13.5px;line-height:1.45}
   .wl-fine{font-size:12px;color:var(--muted);line-height:1.45}
   .wl-in.sm{min-height:48px;font-size:16px}
+  .wl-code:not(:placeholder-shown){text-align:center;font-weight:700;font-size:22px;letter-spacing:.25em;font-variant-numeric:tabular-nums}
   .wl-list{display:flex;flex-direction:column;gap:8px}.wl-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 14px;border:2px solid var(--line);border-radius:16px;background:var(--surface-2);cursor:pointer;font:inherit;color:var(--ink)}.wl-item:hover{border-color:var(--brand)}.wl-item b{display:block}.wl-item small{color:var(--muted)}
   .sync-btn{position:relative}.sync-btn .sync-n{position:absolute;top:1px;right:1px;min-width:16px;height:16px;border-radius:8px;background:var(--brand);color:#fff;font:700 10px/16px var(--font);text-align:center;font-style:normal;padding:0 3px}.sync-btn .sync-n:empty{display:none}
   .sync-btn[data-state=syncing] .ic{animation:spin 1s linear infinite}.sync-btn[data-state=idle]{color:var(--ok)}.sync-btn[data-state=offline],.sync-btn[data-state=readonly]{color:var(--warn)}.sync-btn[data-state=error],.sync-btn[data-state=revoked],.sync-btn[data-state=removed]{color:var(--bad)}
@@ -91,24 +92,34 @@
         });
         $('#acBack').onclick = () => { email = $('#acEmail').value.trim(); go('login'); };
         setTimeout(() => $('#acName').focus(), 200);
-      } else if (mode === 'confirm') {
-        wlShell(`<div><h1>E-postanızı doğrulayın</h1><p style="margin-top:6px"><b>${esc(email)}</b> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkladıktan sonra buraya dönüp giriş yapın.</p></div>
-          <div class="wl-info">Gelmediyse gereksiz (spam) klasörüne bakın. Bağlantı telefonunuzdaki tarayıcıda açılabilir; doğrulama sonrası uygulamaya dönüp giriş yapmanız yeterli.</div>
-          ${errBox()}<div id="acOk" class="wl-info" hidden>Doğrulama e-postası yeniden gönderildi.</div>
-          <button class="btn primary block" id="acGo">Doğruladım, giriş yap</button>
-          <div class="wl-foot"><button class="wl-skip" id="acResend">Tekrar gönder</button><button class="wl-skip" id="acBack">Farklı e-posta</button></div>`);
-        $('#acGo').onclick = () => go('login', { notice: '' });
-        $('#acResend').onclick = () => guarded($('#acResend'), 'Gönderiliyor…', async () => { showErr(''); await C().resendConfirm(email); $('#acOk').hidden = false; });
-        $('#acBack').onclick = () => go('signup');
+      } else if (mode === 'confirm' || mode === 'resetcode') {
+        const reset = mode === 'resetcode';
+        wlShell(`<div><h1>${reset ? 'Kodu girin' : 'E-postanızı doğrulayın'}</h1><p style="margin-top:6px">${reset ? `<b>${esc(email)}</b> kayıtlıysa bu adrese bir kod gönderdik.` : `<b>${esc(email)}</b> adresine bir onay kodu gönderdik.`}</p></div>
+          <input class="wl-in sm wl-code" id="acCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="14" placeholder="Onay kodu" aria-label="Onay kodu">
+          <div class="wl-info">Kod gelmediyse gereksiz (spam) klasörüne bakın.${reset ? '' : ' Bu adresle daha önce hesap açtıysanız yeni kod gelmez; giriş yapın.'}</div>
+          ${errBox()}<div id="acOk" class="wl-info" role="status" hidden>Yeni kod gönderildi. Eski kod artık geçersiz.</div>
+          <button class="btn primary block" id="acGo">${reset ? 'Devam et' : 'Onayla'}</button>
+          <div class="wl-foot"><button class="wl-skip" id="acResend">Yeni kod gönder</button><button class="wl-skip" id="acBack">${reset ? 'Farklı e-posta' : 'Girişe dön'}</button></div>`);
+        const cd = $('#acCode');
+        const submit = () => guarded($('#acGo'), 'Kontrol ediliyor…', async () => {
+          showErr(''); $('#acOk').hidden = true; const code = cd.value.replace(/\D/g, '');
+          if (code.length < 6) return showErr('E-postadaki kodun tamamını girin');
+          const s = await C().verifyCode(email, code, reset ? 'recovery' : 'email');
+          if (reset) go('recovery'); else done(s);
+        });
+        $('#acGo').onclick = submit; cd.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('#acGo').disabled) submit(); });
+        $('#acResend').onclick = () => guarded($('#acResend'), 'Gönderiliyor…', async () => { showErr(''); $('#acOk').hidden = true; await (reset ? C().resetPassword(email) : C().resendConfirm(email)); $('#acOk').hidden = false; cd.value = ''; cd.focus(); });
+        $('#acBack').onclick = () => go(reset ? 'forgot' : 'login', { notice: '' });
+        setTimeout(() => cd.focus(), 200);
       } else if (mode === 'forgot') {
-        wlShell(`<div><h1>Şifre sıfırlama</h1><p style="margin-top:6px">E-posta adresinizi girin; yeni şifre belirlemeniz için bir bağlantı gönderelim.</p></div>
+        wlShell(`<div><h1>Şifre sıfırlama</h1><p style="margin-top:6px">E-posta adresinizi girin; yeni şifre belirlemeniz için bir kod gönderelim.</p></div>
           <input class="wl-in sm" id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="E-posta adresi" value="${esc(email)}" aria-label="E-posta">
-          ${errBox()}<div id="acOk" class="wl-info" hidden>Bağlantı gönderildi. E-postanızdaki bağlantıyı <b>bu uygulamanın web sürümünde</b> açıp yeni şifrenizi belirleyin, sonra buradan giriş yapın.</div>
-          <button class="btn primary block" id="acGo">Bağlantı gönder</button>
+          ${errBox()}
+          <button class="btn primary block" id="acGo">Kod gönder</button>
           <div class="wl-foot"><button class="wl-skip" id="acBack">Girişe dön</button></div>`);
         $('#acGo').onclick = () => guarded($('#acGo'), 'Gönderiliyor…', async () => {
           showErr(''); email = $('#acEmail').value.trim(); if (!email) return showErr('E-posta adresi gerekli');
-          await C().resetPassword(email); $('#acOk').hidden = false;
+          await C().resetPassword(email); go('resetcode');
         });
         $('#acBack').onclick = () => go('login');
       } else if (mode === 'recovery') {

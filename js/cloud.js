@@ -34,7 +34,8 @@
   };
   const AUTHMSG = [
     [/Invalid login credentials/i, 'E-posta veya şifre hatalı'],
-    [/Email not confirmed/i, 'E-posta adresiniz henüz doğrulanmadı — gelen kutunuzdaki bağlantıya tıklayın'],
+    [/Email not confirmed/i, 'E-posta adresiniz henüz doğrulanmadı — e-postanıza gelen kodu girin'],
+    [/token.*(expired|invalid)|otp_expired/i, 'Kod hatalı veya süresi dolmuş. Son gelen e-postadaki kodu girin ya da yeni kod isteyin'],
     [/already registered|already been registered/i, 'Bu e-posta adresi zaten kayıtlı — giriş yapmayı deneyin'],
     [/at least \d+ char|weak_password|Password should/i, 'Şifre en az 10 karakter olmalı'],
     [/same.*password|different from the old/i, 'Yeni şifre eskisinden farklı olmalı'],
@@ -91,6 +92,12 @@
   };
   C.resendConfirm = async (email) => { const { error } = await client.auth.resend({ type: 'signup', email }); if (error) throw wrap(error); };
   C.resetPassword = async (email) => { const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw wrap(error); };
+  /** E-postayla gelen kodu doğrular ve oturum açar. type: 'email' (kayıt onayı) | 'recovery' (şifre sıfırlama) */
+  C.verifyCode = async (email, code, type) => {
+    const { data, error } = await client.auth.verifyOtp({ email, token: code, type });
+    if (error) throw wrap(error);
+    C.user = data.user; return data.session;
+  };
   C.updatePassword = async (password) => { const { error } = await client.auth.updateUser({ password }); if (error) throw wrap(error); };
 
   /* ---------- firmalar / lisans ---------- */
