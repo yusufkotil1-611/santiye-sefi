@@ -16,8 +16,8 @@
   const SS = (root.SS = root.SS || {});
 
   /* db.js içindeki SS.store.COLLS ile AYNI olmalı (test denetler) */
-  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters'];
-  const FINANCE = new Set(['expenses', 'contracts', 'hakedis', 'firms', 'customers', 'units', 'advances', 'payrolls', 'orders', 'leads', 'quotes', 'bids', 'cash', 'cheques', 'recurring']);
+  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters', 'extras', 'firmDocs'];
+  const FINANCE = new Set(['expenses', 'contracts', 'hakedis', 'firms', 'customers', 'units', 'advances', 'payrolls', 'orders', 'leads', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'extras', 'firmDocs']);
   /* Firmaya ait (paylaşılan) ayarlar; geri kalanı (tema, hitap adı, etkin şantiye…) cihazda kalır */
   const SHARED_DEFAULTS = { company: '', fuelPrice: 44.5, overtime: 1.5, city: '' };
 
@@ -251,6 +251,7 @@
       this.kv = { since: 0, rejected: {}, blobsUp: [], lastSyncAt: 0, deviceOkAt: 0 };
       this.running = false; this.again = false;
       this.notices = [];
+      this.waiting = new Map();                                          // sunucunun henüz tanımadığı türdeki kayıtlar: key → { json, until }
       this.info = null;
       this.status = { state: 'idle', pending: 0, notices: [], lastSyncAt: 0, message: '', role: null, writable: true };
     }
@@ -368,7 +369,7 @@
     async _push() {
       let did = false;
       for (let round = 0; round < 8; round++) {
-        const changes = this.diff().filter((c) => canWrite(this.info.role, c.coll));
+        const changes = this.diff().filter((c) => { const w = this.waiting.get(c.key); return canWrite(this.info.role, c.coll) && !(w && w.json === c.json && w.until > Date.now()); });
         if (!changes.length) return did;
         let settled = 0, conflicts = 0;
         for (let i = 0; i < changes.length; i += 100) {
@@ -399,6 +400,13 @@
 
     _onError(idx, c, r, ups) {
       const code = r.code || 'error';
+      if (code === 'forbidden' && !r.server && !c.deleted && !c.base_rev && canWrite(this.info.role, c.coll)) {
+        // Rol yetiyor ama sunucu reddediyor: veritabanı bu kayıt türünü henüz tanımıyor (uygulama önce yayınlandı, SQL güncellemesi sonra).
+        // Kaydı SİLME: cihazda bekler, 10 dakikada bir ve her açılışta yeniden denenir.
+        if (!this.waiting.has(c.key)) this._notice('waiting', c.key, { code });
+        this.waiting.set(c.key, { json: c.json, until: Date.now() + 600000 });
+        return;
+      }
       if (code === 'forbidden' || code === 'license_readonly') {
         // sunucu bu kaydı yazdırmıyor: sunucudaki sürüme dön (yoksa yerel yeni kaydı kaldır)
         if (r.server) this._applyRemote(idx, c.coll, c.id, r.server.rev, r.server.deleted, r.server.data, ups);

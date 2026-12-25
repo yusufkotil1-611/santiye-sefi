@@ -95,7 +95,7 @@
     render() {
       const st = ui.vs('sales', { tab: 'matrix' }), us = C.unitStats();
       const tabs = ui.tabs('sales', 'tab', [['matrix', 'Daire Matrisi'], ['cust', 'Müşteriler'], ['coll', 'Tahsilat Takvimi', us.overdueN || null]], st.tab);
-      const head = ui.head({ title: 'Satış & Tahsilat', sub: 'Blok-kat bazlı daire durumu, müşteri kartları ve taksit takibi', actions: `${SS.exp.menu('sales')}<button class="btn" data-action="unit.new">${I('building')}Daire Oluştur</button><button class="btn primary" data-action="cust.new">${I('plus')}Müşteri Ekle</button>` });
+      const head = ui.head({ title: 'Satış & Tahsilat', sub: 'Blok-kat bazlı daire durumu, müşteri kartları ve taksit takibi', actions: `${SS.exp.menu('sales')}<button class="btn" data-action="paste.open" data-kind="units">${I('sheet')}Excel'den</button><button class="btn" data-action="unit.new">${I('building')}Daire Oluştur</button><button class="btn primary" data-action="cust.new">${I('plus')}Müşteri Ekle</button>` });
       const kpis = `<div class="grid g-4 kpis">${ui.kpi({ label: 'Satılan daire', value: us.sold, fmt: 'num', icon: 'tag', tone: 'ok', sub: `${us.total} daireden %${us.total ? U.num((us.sold / us.total) * 100) : 0} · ${us.reserved} rezerve · ${us.free} müsait` })}
         ${ui.kpi({ label: 'Satış cirosu', value: us.revenue, fmt: 'compact', icon: 'wallet', tone: 'brand', sub: 'satılan dairelerin toplamı' })}
         ${ui.kpi({ label: 'Tahsil edilen', value: us.collected, fmt: 'compact', icon: 'check', tone: 'ok', sub: `ciro'nun %${us.revenue ? U.num((us.collected / us.revenue) * 100) : 0}'i` })}

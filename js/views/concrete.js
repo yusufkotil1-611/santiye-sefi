@@ -82,12 +82,12 @@
         { name: 'sets', label: 'Alınan numune (adet)', type: 'number', min: 0, step: 1 },
         { type: 'html', html: '<div class="section-t" style="margin:6px 0 0">Kırım sonuçları (küp dayanımı, MPa)</div>' },
         { name: 'res7', label: '7. gün sonuçları', half: true, placeholder: 'ör. 18,5 19,2 18,9', hint: 'Boşlukla ayırın' }, { name: 'res28', label: '28. gün sonuçları', half: true, placeholder: 'ör. 31,4 32,0 30,8' },
-        { name: 'photos', label: 'Fotoğraflar (numune, döküm, irsaliye)', type: 'image', multiple: true, value: e ? c.photos : [], hint: e && c.photos && c.photos.length ? `${c.photos.length} fotoğraf ekli · yeni seçilenler eklenir` : 'İsteğe bağlı' },
+        { name: 'photos', label: 'Fotoğraflar (numune, döküm, irsaliye)', type: 'image', multiple: true, value: e ? c.photos : [], hint: e && c.photos && c.photos.length ? `${c.photos.length} fotoğraf ekli · yeni seçilenler eklenir` : 'İsteğe bağlı' }, ...ui.stampFlds(),
         { name: 'note', label: 'Not', type: 'textarea', rows: 2 },
       ],
       danger: e ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Döküm kaydı silinsin mi?', text: `${esc(c.element)} — ${U.num(c.qty, 1)} m³` })) { (c.photos || []).forEach((p) => SS.blob.del(p.id)); SS.store.del('concrete', c.id); a.close(); ui.rerender(); } } } : null,
       async onSubmit(v) {
-        const photos = c && c.photos ? c.photos.slice() : []; for (const f of v.photos) photos.push(await SS.blob.putImage(f));
+        const photos = c && c.photos ? c.photos.slice() : []; const st = ui.stampOf(v); for (const f of v.photos) photos.push(await ui.putPhoto(f, st));
         const d = { projectId: v.projectId, date: v.date, element: v.element, cls: v.cls, qty: v.qty, firmId: v.firmId, waybill: v.waybill, slump: v.slump, temp: v.temp, sets: v.sets, res7: parseRes(v.res7), res28: parseRes(v.res28), photos, note: v.note };
         if (e) SS.store.upd('concrete', c.id, d); else SS.store.add('concrete', d, 'c');
         ui.rerender(); ui.toast(e ? 'Döküm güncellendi' : 'Döküm kaydedildi — 7. ve 28. gün kırım tarihleri takvime eklendi');

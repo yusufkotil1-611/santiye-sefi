@@ -19,7 +19,7 @@
   /* Adında kat bilgisi olan eleman tektir (S101); "S1" gibi tip adları etiket sayısı kadar geçer */
   const cnt = (e) => (e.floor ? 1 : e.n), sized = (e) => e.a && (e.pre !== 'P' || Math.min(e.a, e.b) <= 60), size = (e) => (e.a ? `${e.a}/${e.b}` : e.h ? `h=${e.h}` : '–'), order = (f) => (f === 'Bodrum' ? -2 : f === 'Zemin' ? -1 : parseInt(f) || 99);
   const unitWarn = () => (D.unit() ? '' : note('Ölçek ayarlı değil; önce sol alttan ölçeği seçin.'));
-  const vector = (A) => D.scene().texts.length > 0 || D.scene().ns > 0, NOVEC = 'Bu çizim fotoğraf ya da taranmış görüntü. İçindeki yazı ve çizgileri okuyamıyorum; uzunluk ve alanı araçlarla kendiniz ölçebilirsiniz. DWG, DXF ya da AutoCAD’den alınmış PDF yüklerseniz sorularınızı yanıtlayabilirim.';
+  const vector = () => { const s = D.scene(); return !!s && (s.texts.length > 0 || s.ns > 0); }, NOVEC = 'Bu çizim fotoğraf ya da taranmış görüntü. İçindeki yazı ve çizgileri okuyamıyorum; uzunluk ve alanı araçlarla kendiniz ölçebilirsiniz. DWG, DXF ya da AutoCAD’den alınmış PDF yüklerseniz sorularınızı yanıtlayabilirim.';
 
   /* ---------- yanıtlar ---------- */
   const R = {

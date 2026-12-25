@@ -28,7 +28,7 @@
     const series = SS.C.cats.map((c) => ({ name: c, color: SS.C.catVar(c), data: months.map((m) => U.sum(scoped.filter((e) => e.category === c && U.monthKey(e.date) === m), (e) => e.amount)) })).filter((s) => U.sum(s.data) > 0);
     const cols = [
       { h: 'Tarih', c: (e) => `<span class="nowrap">${U.fmtDate(e.date)}</span>` },
-      { h: 'Açıklama', c: (e) => `<div class="t-main">${esc(e.desc)}</div><div class="t-sub">${esc(ui.firmName(e.firmId))}${e.source === 'hakedis' ? ' · hakediş ödemesi' : ''}</div>` },
+      { h: 'Açıklama', c: (e) => `<div class="t-main">${esc(e.desc)}</div><div class="t-sub">${esc(ui.firmName(e.firmId))}${e.source === 'hakedis' ? ' · hakediş ödemesi' : ''}${e.inv && e.inv.no ? ` · ${esc(e.inv.no)}` : ''}</div>` },
       { h: 'Kategori', c: (e) => `<span class="cat-dot"><i style="background:${SS.C.catVar(e.category)}"></i>${esc(e.category)}</span>` },
       ...(all ? [{ h: 'Şantiye', c: (e) => `<span class="sub">${esc(ui.projectName(e.projectId))}</span>` }] : []),
       { h: 'Tutar', cls: 'num', c: (e) => `<b>${U.money(e.amount)}</b>` },
@@ -66,10 +66,10 @@
   function page() {
     const st = ui.vs('expenses', { tab: 'list' });
     const common = ui.tabs('expenses', 'tab', [['list', 'Harcamalar'], ['firms', 'Firmalar & Cari', SS.D.firms.length]], st.tab);
-    if (st.tab === 'firms') return `<div class="page">${ui.head({ title: 'Firmalar & Cari Hesaplar', sub: 'Tedarikçi, taşeron ve kurum bakiyeleri', actions: `<button class="btn primary" data-action="firm.new">${I('plus')}Firma Ekle</button>` })}${common}
+    if (st.tab === 'firms') return `<div class="page">${ui.head({ title: 'Firmalar & Cari Hesaplar', sub: 'Tedarikçi, taşeron ve kurum bakiyeleri', actions: `<button class="btn" data-action="paste.open" data-kind="firms">${I('sheet')}Excel'den</button><button class="btn primary" data-action="firm.new">${I('plus')}Firma Ekle</button>` })}${common}
       ${ui.toolbar({ view: 'expenses', ph: 'Firma, telefon veya yetkili ara…', upd: 'firms-body', right: '', filters: [{ k: 'ft', label: 'Tür', opts: [['', 'Tümü'], ...SS.C.firmTypes] }] }).replace('data-vs="expenses.q"', 'data-vs="expenses.fq"').replace(/value="[^"]*"/, `value="${esc(st.fq || '')}"`)}
       ${ui.region('firms-body', firmBody)}</div>`;
-    return `<div class="page">${ui.head({ title: 'Harcama & Ödeme', sub: 'Gider girişi, vade takibi ve nakit akışı', actions: `${SS.exp.menu('expenses')}<button class="btn primary" data-action="exp.new">${I('plus')}Harcama Ekle</button>` })}${common}
+    return `<div class="page">${ui.head({ title: 'Harcama & Ödeme', sub: 'Gider girişi, vade takibi ve nakit akışı', actions: `${SS.exp.menu('expenses')}<button class="btn" data-action="scan.open">${I('camera')}Fatura Okut</button><button class="btn primary" data-action="exp.new">${I('plus')}Harcama Ekle</button>` })}${common}
       ${ui.toolbar({ view: 'expenses', ph: 'Açıklama, firma veya kategori ara…', upd: 'expenses-body', filters: [
         { k: 'cat', label: 'Kategori', opts: [['', 'Tümü'], ...SS.C.cats] }, { k: 'status', label: 'Durum', opts: [['', 'Tümü'], ...SS.C.expStatus] },
         { k: 'from', label: 'Başlangıç', type: 'date' }, { k: 'to', label: 'Bitiş', type: 'date' }] })}
@@ -84,6 +84,7 @@
     ui.form({
       title: e ? 'Harcamayı Düzenle' : 'Yeni Harcama',
       values, fields: [
+        ...(e ? (e.inv ? [{ type: 'html', html: `<div class="ins"><span><b>Fatura ${esc(e.inv.no || '')}</b><small>KDV hariç ${U.money2(e.inv.net || 0)} · KDV ${U.money2(e.inv.kdv || 0)}</small></span>${(e.docs || []).map(ui.fileChip).join('')}</div>` }] : []) : [{ type: 'html', html: `<button type="button" class="btn soft" data-action="scan.open" data-sheet-close style="width:100%">${I('camera')}Faturanın karekodunu okut, form dolsun</button>` }]),
         { name: 'projectId', label: 'Şantiye', type: 'select', options: ui.projOpts(), required: true }, { name: 'date', label: 'Tarih', type: 'date', required: true },
         { name: 'category', label: 'Kategori', type: 'select', options: SS.C.cats, required: true }, { name: 'amount', label: 'Tutar (₺)', type: 'money', required: true, min: 0.01 },
         { name: 'desc', label: 'Açıklama', required: true, placeholder: 'ör. Q16 nervürlü demir – 12 ton' },
@@ -93,7 +94,7 @@
         { name: 'receipt', label: 'Fatura / fiş görseli', type: 'image', value: e && e.receipt ? [e.receipt] : [], hint: 'Fotoğraf çekin veya galeriden seçin; küçültülerek saklanır.' },
       ],
       onInput(v, a) { const w = a.el.querySelector('[data-fld="dueDate"]'); if (w) w.style.display = v.status === 'Ödendi' ? 'none' : ''; },
-      danger: e ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Harcama silinsin mi?', text: `${esc(e.desc)} — ${U.money(e.amount)}` })) { if (e.receipt) SS.blob.del(e.receipt.id); SS.store.del('expenses', e.id); a.close(); ui.rerender(); ui.toast('Harcama silindi', 'info'); } } } : null,
+      danger: e ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Harcama silinsin mi?', text: `${esc(e.desc)} — ${U.money(e.amount)}` })) { if (e.receipt) SS.blob.del(e.receipt.id); (e.docs || []).forEach((f) => SS.blob.del(f.id)); SS.store.del('expenses', e.id); a.close(); ui.rerender(); ui.toast('Harcama silindi', 'info'); } } } : null,
       async onSubmit(v) {
         const d = { projectId: v.projectId, date: v.date, category: v.category, amount: v.amount, desc: v.desc, firmId: v.firmId, status: v.status };
         if (v.status === 'Ödendi') d.paidDate = (e && e.paidDate) || v.date; else { d.dueDate = v.dueDate || U.addDays(v.date, 30); d.paidDate = ''; }
@@ -114,7 +115,7 @@
     ui.form({
       title: f ? 'Firmayı Düzenle' : 'Yeni Firma', values: f || { type: 'Tedarikçi' },
       fields: [{ name: 'name', label: 'Firma adı', required: true }, { name: 'type', label: 'Tür', type: 'select', options: SS.C.firmTypes }, { name: 'phone', label: 'Telefon', type: 'tel' }, { name: 'contact', label: 'Yetkili kişi', half: true }, { name: 'taxNo', label: 'Vergi no', half: true }],
-      danger: f ? { label: 'Sil', onClick: async (a) => { const used = SS.D.expenses.some((e) => e.firmId === f.id) || SS.D.contracts.some((c) => c.firmId === f.id); if (used) { ui.toast('Bu firmaya bağlı kayıtlar var; önce onları silin veya başka firmaya taşıyın.', 'bad'); return; } if (await ui.confirm({ title: 'Firma silinsin mi?', text: esc(f.name) })) { SS.store.del('firms', f.id); a.close(); ui.rerender(); } } } : null,
+      danger: f ? { label: 'Sil', onClick: async (a) => { const used = SS.D.expenses.some((e) => e.firmId === f.id) || SS.D.contracts.some((c) => c.firmId === f.id); if (used) { ui.toast('Bu firmaya bağlı kayıtlar var; önce onları silin veya başka firmaya taşıyın.', 'bad'); return; } if (await ui.confirm({ title: 'Firma silinsin mi?', text: esc(f.name) })) { SS.D.firmDocs.filter((d) => d.firmId === f.id).forEach((d) => { if (d.file) SS.blob.del(d.file.id); SS.store.del('firmDocs', d.id); }); SS.store.del('firms', f.id); a.close(); ui.rerender(); } } } : null,
       onSubmit(v) { const d = { name: v.name, type: v.type, phone: v.phone, contact: v.contact, taxNo: v.taxNo }; if (f) SS.store.upd('firms', f.id, d); else SS.store.add('firms', d, 'f'); ui.rerender(); ui.toast('Firma kaydedildi'); },
     });
   }

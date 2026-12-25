@@ -56,7 +56,7 @@
     render() {
       const s = ui.vs('stock', { tab: 'status' }), mats = C.scope('materials');
       const tabs = ui.tabs('stock', 'tab', [['status', 'Stok Durumu', C.criticalMats().length || null], ['moves', 'İrsaliye & Hareketler']], s.tab);
-      const head = ui.head({ title: 'Stok & Malzeme Takibi', sub: 'Depo ve saha malzemeleri · irsaliyeli giriş, kullanım alanına göre çıkış · kritik stok uyarısı', actions: `${SS.exp.menu('stock')}<button class="btn" data-action="mat.new">${I('plus')}Yeni Malzeme</button><button class="btn" data-action="stock.out">${I('arrowUp')}Çıkış</button><button class="btn primary" data-action="stock.in">${I('arrowDown')}Malzeme Girişi</button>` });
+      const head = ui.head({ title: 'Stok & Malzeme Takibi', sub: 'Depo ve saha malzemeleri · irsaliyeli giriş, kullanım alanına göre çıkış · kritik stok uyarısı', actions: `${SS.exp.menu('stock')}<button class="btn" data-action="scan.open" data-k="file">${I('file')}İrsaliye / fatura dosyası</button><button class="btn" data-action="paste.open" data-kind="materials">${I('sheet')}Excel'den</button><button class="btn" data-action="mat.new">${I('plus')}Yeni Malzeme</button><button class="btn" data-action="stock.out">${I('arrowUp')}Çıkış</button><button class="btn primary" data-action="stock.in">${I('arrowDown')}Malzeme Girişi</button>` });
       if (s.tab === 'moves') return `<div class="page">${head}${tabs}${ui.toolbar({ view: 'stock', ph: 'Malzeme, irsaliye no veya alan ara…', upd: 'mov-body', filters: [{ k: 'mtype', label: 'Tür', opts: [['', 'Tümü'], ['giris', 'Giriş'], ['cikis', 'Çıkış']] }, { k: 'mmat', label: 'Malzeme', opts: [['', 'Tümü'], ...mats.map((m) => [m.id, m.name])] }, { k: 'mfrom', label: 'Başlangıç', type: 'date' }, { k: 'mto', label: 'Bitiş', type: 'date' }] }).replace('data-vs="stock.q"', 'data-vs="stock.mq"').replace(/value="[^"]*"/, `value="${esc(s.mq || '')}"`)}${ui.region('mov-body', movBody)}</div>`;
       return `<div class="page">${head}${tabs}${ui.toolbar({ view: 'stock', ph: 'Malzeme ara…', upd: 'stock-body', filters: [{ k: 'mcat', label: 'Kategori', opts: [['', 'Tümü'], ...SS.C.matCats] }, { k: 'lvl', label: 'Seviye', opts: [['', 'Tümü'], ['crit', 'Kritik'], ['low', 'Azalıyor'], ['ok', 'Yeterli']] }] })}${ui.region('stock-body', statusBody)}</div>`;
     },
@@ -64,11 +64,11 @@
 
   /* ---------------- formlar ---------------- */
   function matOpts() { return [['', '— Malzeme seçiniz —'], ...C.scope('materials').map((m) => [m.id, `${m.name} (${m.unit})`])]; }
-  function moveForm(type, presetMat, mv, presetQty) {
+  function moveForm(type, presetMat, mv, presetQty, preset) {
     const giris = type === 'giris', mats = C.scope('materials');
     if (!mats.length) { ui.toast('Önce bir malzeme tanımlayın', 'bad'); SS.actions['mat.new'](); return; }
     const m0 = mv ? mat(mv.materialId) : mat(presetMat);
-    const values = mv ? Object.assign({}, mv) : { materialId: m0 ? m0.id : '', date: U.today(), price: m0 ? m0.price : 0, area: SS.C.areas[0], alsoExp: false, qty: presetQty > 0 ? presetQty : '' };
+    const values = mv ? Object.assign({}, mv) : { materialId: m0 ? m0.id : '', date: U.today(), price: m0 ? m0.price : 0, area: SS.C.areas[0], alsoExp: false, qty: presetQty > 0 ? presetQty : '', ...preset };
     ui.form({
       title: mv ? (giris ? 'Girişi Düzenle' : 'Çıkışı Düzenle') : giris ? 'Malzeme Girişi (İrsaliye)' : 'Malzeme Çıkışı', values,
       fields: [
@@ -98,7 +98,7 @@
       },
     });
   }
-  SS.actions['stock.in'] = (el) => moveForm('giris', el && el.dataset && el.dataset.mid, null, el && el.dataset && +el.dataset.qty);
+  SS.actions['stock.in'] = (el) => moveForm('giris', el && el.dataset && el.dataset.mid, null, el && el.dataset && +el.dataset.qty, el && el.dataset && el.dataset.preset ? ui.preset(el) : null);
   SS.actions['stock.out'] = (el) => moveForm('cikis', el && el.dataset && el.dataset.mid, null, el && el.dataset && +el.dataset.qty);
   SS.actions['mov.edit'] = (el) => { const x = SS.store.find('movements', el.dataset.id); moveForm(x.type, null, x); };
 

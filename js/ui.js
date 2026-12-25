@@ -111,7 +111,7 @@
   const NAV = [
     { g: 'Genel', items: [{ id: 'dashboard', t: 'Ana Sayfa', i: 'home' }, { id: 'calendar', t: 'Takvim & Randevu', i: 'calendar' }, { id: 'projects', t: 'Projeler', i: 'building' }, { id: 'todos', t: 'Görevler', i: 'check' }] },
     { g: 'Finans', items: [
-      { id: 'expenses', t: 'Harcama & Ödeme', i: 'receipt' }, { id: 'cash', t: 'Kasa, Çek & Nakit', i: 'wallet' }, { id: 'hakedis', t: 'Hakediş', i: 'clipboard' }, { id: 'contracts', t: 'Sözleşmeler', i: 'file' }] },
+      { id: 'expenses', t: 'Harcama & Ödeme', i: 'receipt' }, { id: 'cash', t: 'Kasa, Çek & Nakit', i: 'wallet' }, { id: 'hakedis', t: 'Hakediş', i: 'clipboard' }, { id: 'contracts', t: 'Sözleşmeler', i: 'file' }, { id: 'extras', t: 'Ek İşler', i: 'pen' }] },
     { g: 'Satış & Müşteri', items: [
       { id: 'sales', t: 'Satış & Tahsilat', i: 'tag' }, { id: 'crm', t: 'Müşteri & Servis', i: 'phone' }, { id: 'quotes', t: 'Teklif & Keşif', i: 'percent' }] },
     { g: 'Saha Operasyonu', items: [
@@ -393,7 +393,7 @@
       case 'money': case 'number': inp = `<input class="input" type="number" inputmode="decimal" step="${f.step || (f.type === 'money' ? '0.01' : 'any')}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} value="${val ?? ''}" ${common}>`; break;
       default: inp = `<input class="input" type="${f.type || 'text'}" value="${esc(val ?? '')}" ${common} ${f.type === 'date' ? '' : 'autocomplete="off"'}>`;
     }
-    if (f.type === 'check') return `<div class="fld ${half ? 'half' : ''}">${inp}${f.hint ? `<small class="hint">${f.hint}</small>` : ''}</div>`;
+    if (f.type === 'check') return `<div class="fld ${half ? 'half' : ''}" data-fld="${f.name}">${inp}${f.hint ? `<small class="hint">${f.hint}</small>` : ''}</div>`;
     if (f.type === 'html') return `<div class="fld">${f.html}</div>`;
     return `<div class="fld ${half ? 'half' : ''}" data-fld="${f.name}"><label for="${id}">${f.label}${req}</label>${inp}${f.hint ? `<small class="hint">${f.hint}</small>` : ''}<small class="ferr-t"></small></div>`;
   }
@@ -482,7 +482,7 @@
     ui.sheet({ title: esc(caption || 'Görsel'), wide: true, noFocus: true, body: `<img class="lightbox-img" src="${u}" alt="">` });
   };
 
-  ui.NEEDS_PROJECT = new Set(['exp.new', 'stock.in', 'stock.out', 'mat.new', 'wf.today', 'wk.new', 'diary.new', 'safety.check', 'punch.new', 'mach.log', 'mach.new', 'ct.new', 'hk.new', 'unit.new', 'dwg.upload', 'concrete.new', 'order.new', 'visit.in', 'risk.new', 'inc.new', 'talk.new', 'bid.new', 'cash.in']);
+  ui.NEEDS_PROJECT = new Set(['exp.new', 'stock.in', 'stock.out', 'mat.new', 'wf.today', 'wk.new', 'diary.new', 'safety.check', 'punch.new', 'mach.log', 'mach.new', 'ct.new', 'hk.new', 'unit.new', 'dwg.upload', 'concrete.new', 'order.new', 'visit.in', 'risk.new', 'inc.new', 'talk.new', 'bid.new', 'cash.in', 'scan.open', 'extra.new']);
 
   /* ---------------- paylaşım yardımcıları ---------------- */
   ui.copy = (text, msg = 'Kopyalandı') => { try { navigator.clipboard.writeText(text).then(() => ui.toast(msg), () => ui.toast('Kopyalanamadı', 'bad')); } catch (e) { ui.toast('Kopyalanamadı', 'bad'); } };
@@ -509,9 +509,9 @@
   };
   SS.actions['quick.open'] = () => {
     const q = [
-      ['exp.new', 'receipt', 'Harcama Gir', 'tone-brand'], ['stock.in', 'box', 'Malzeme Girişi', 'tone-ok'], ['stock.out', 'arrowUp', 'Malzeme Çıkışı', 'tone-warn'],
+      ['exp.new', 'receipt', 'Harcama Gir', 'tone-brand'], ['scan.open', 'camera', 'Fatura Okut', 'tone-info'], ['stock.in', 'box', 'Malzeme Girişi', 'tone-ok'], ['stock.out', 'arrowUp', 'Malzeme Çıkışı', 'tone-warn'],
       ['wf.today', 'users', 'Puantaj Al', 'tone-info'], ['diary.new', 'book', 'Defter Yaz', 'tone-brand'], ['safety.check', 'shield', 'İSG Kontrolü', 'tone-ok'],
-      ['punch.new', 'flag', 'Eksik / Kusur', 'tone-bad'], ['mach.log', 'truck', 'Makine Kaydı', 'tone-info'],
+      ['punch.new', 'flag', 'Eksik / Kusur', 'tone-bad'], ['extra.new', 'pen', 'Ek İş', 'tone-warn'], ['mach.log', 'truck', 'Makine Kaydı', 'tone-info'],
       ['appt.new', 'calendar', 'Randevu Ver', 'tone-brand'], ['cash.in', 'wallet', 'Kasa Hareketi', 'tone-ok'], ['visit.in', 'gate', 'Ziyaretçi Girişi', 'tone-info'], ['lead.new', 'phone', 'Aday Müşteri', 'tone-warn'],
     ];
     ui.sheet({ title: 'Hızlı Ekle', cls: 'menu-sheet', noFocus: true, body: `<div class="more-grid">${q.map(([a, i, t, tn]) => `<button class="more-i" data-action="${a}" data-sheet-close><span class="kpi-ic ${tn}">${I(i)}</span><span>${t}</span></button>`).join('')}</div>` });

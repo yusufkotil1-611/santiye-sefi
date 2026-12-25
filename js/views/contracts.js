@@ -47,7 +47,7 @@
         <div class="cnums"><div><small>Sözleşme</small><b>${U.compact(c.amount)}</b></div><div><small>Hakediş</small><b>${U.compact(s.billed)}</b></div><div><small>${gelir ? 'Alacak' : 'Bakiye (borç)'}</small><b class="${s.balance > 0 ? 'wrn' : ''}">${U.compact(s.balance)}</b></div></div>
         ${c.terms ? `<p class="sub">${esc(c.terms)}</p>` : ''}
         ${(c.docs || []).length ? `<div class="row wrap" style="gap:6px">${c.docs.map((f, i) => `<button class="doc-chip" data-action="ct.doc" data-id="${c.id}" data-i="${i}">${I(f.type && f.type.startsWith('image/') ? 'image' : 'file')}<span>${esc(f.name)}</span></button>`).join('')}</div>` : ''}
-        <div class="row wrap" style="gap:6px;margin-top:2px"><button class="btn sm" data-action="ct.view" data-id="${c.id}">${I('eye')}Özet</button><button class="btn sm" data-action="hk.new" data-cid="${c.id}">${I('clipboard')}Hakediş</button><button class="btn sm ghost" data-action="ct.edit" data-id="${c.id}">${I('edit')}Düzenle</button></div></article>`;
+        <div class="row wrap" style="gap:6px;margin-top:2px"><button class="btn sm" data-action="ct.view" data-id="${c.id}">${I('eye')}Özet</button><button class="btn sm" data-action="hk.new" data-cid="${c.id}">${I('clipboard')}Hakediş</button><button class="btn sm" data-action="extra.new" ${ui.presetAttr({ contractId: c.id })}>${I('pen')}Ek iş</button><button class="btn sm ghost" data-action="ct.edit" data-id="${c.id}">${I('edit')}Düzenle</button></div></article>`;
     }).join('')}</div>`;
   }
 
@@ -70,15 +70,16 @@
         { name: 'projectId', label: 'Şantiye', type: 'select', options: ui.projOpts(), required: true }, { name: 'firmId', label: 'Firma / karşı taraf', type: 'select', options: ui.firmOpts(), required: true },
         { name: 'kind', label: 'Sözleşme türü', type: 'select', options: SS.C.contractKinds }, { name: 'dir', label: 'Yön', type: 'select', options: [['gider', 'Gider (biz öderiz)'], ['gelir', 'Gelir (biz tahsil ederiz)']] },
         { name: 'amount', label: 'Sözleşme tutarı (₺)', type: 'money', required: true, min: 1 }, { name: 'retention', label: 'Teminat kesintisi (%)', type: 'number', min: 0, max: 100, step: 0.5 },
+        { name: 'tevkifat', label: 'KDV tevkifatı', type: 'select', options: SS.C.tevkifat, hint: 'Hakedişlere kendiliğinden gelir. Mali müşavirinize doğrulatın.' }, { name: 'stopajPct', label: 'Stopaj (%)', type: 'number', min: 0, max: 100, step: 0.5, hint: 'Birden çok yıla yayılan işlerde genelde %5' },
         { name: 'start', label: 'Başlangıç', type: 'date', required: true }, { name: 'end', label: 'Bitiş', type: 'date', required: true },
         { name: 'cat', label: 'Ödemelerin gider kategorisi', type: 'select', options: SS.C.cats }, { name: 'status', label: 'Durum', type: 'select', options: ['Aktif', 'Tamamlandı', 'Askıda'] },
         { name: 'terms', label: 'Ödeme koşulları / özel şartlar', type: 'textarea', rows: 3 },
         { name: 'docs', label: 'Sözleşme belgeleri (PDF / görsel)', type: 'file', multiple: true, accept: 'application/pdf,image/*', hint: `${(c && c.docs && c.docs.length) || 0} belge ekli · yeni dosyalar mevcutlara eklenir` },
       ],
       validate: (v) => (v.end < v.start ? 'Bitiş tarihi başlangıçtan önce olamaz' : ''),
-      danger: c ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Sözleşme silinsin mi?', text: `<b>${esc(c.title)}</b> ve bağlı hakedişler silinir.` })) { (c.docs || []).forEach((d) => SS.blob.del(d.id)); SS.D.hakedis = SS.D.hakedis.filter((h) => h.contractId !== c.id); SS.store.del('contracts', c.id); a.close(); ui.rerender(); ui.toast('Sözleşme silindi', 'info'); } } } : null,
+      danger: c ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Sözleşme silinsin mi?', text: `<b>${esc(c.title)}</b> ve bağlı hakedişler silinir.` })) { (c.docs || []).forEach((d) => SS.blob.del(d.id)); SS.D.hakedis = SS.D.hakedis.filter((h) => h.contractId !== c.id); SS.D.extras.forEach((x) => { if (x.contractId === c.id) { x.contractId = ''; x.hakedisId = ''; } }); SS.store.del('contracts', c.id); a.close(); ui.rerender(); ui.toast('Sözleşme silindi', 'info'); } } } : null,
       async onSubmit(v) {
-        const d = { title: v.title, projectId: v.projectId, firmId: v.firmId, kind: v.kind, dir: v.dir, amount: v.amount, retention: v.retention || 0, start: v.start, end: v.end, cat: v.cat, status: v.status, terms: v.terms };
+        const d = { title: v.title, projectId: v.projectId, firmId: v.firmId, kind: v.kind, dir: v.dir, amount: v.amount, retention: v.retention || 0, tevkifat: +v.tevkifat || 0, stopajPct: v.stopajPct || 0, start: v.start, end: v.end, cat: v.cat, status: v.status, terms: v.terms };
         const docs = (c && c.docs ? c.docs.slice() : []); for (const f of v.docs) docs.push(await SS.blob.putFile(f)); d.docs = docs;
         if (c) SS.store.upd('contracts', c.id, d); else SS.store.add('contracts', Object.assign(d, { progress: 0, advance: 0 }), 'c');
         ui.rerender(); ui.toast('Sözleşme kaydedildi');

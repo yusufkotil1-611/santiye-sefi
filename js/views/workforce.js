@@ -133,7 +133,7 @@
     title: 'Personel & Puantaj',
     render() {
       const s = S();
-      return `<div class="page">${ui.head({ title: 'Personel & Puantaj', sub: 'Tek dokunuşla günlük puantaj · ay sonunda otomatik hakediş-maaş hesabı', actions: `${SS.exp.menu('payroll', 'Puantaj Cetveli')}<button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>` })}
+      return `<div class="page">${ui.head({ title: 'Personel & Puantaj', sub: 'Tek dokunuşla günlük puantaj · ay sonunda otomatik hakediş-maaş hesabı', actions: `${SS.exp.menu('payroll', 'Puantaj Cetveli')}<button class="btn" data-action="paste.open" data-kind="workers">${I('sheet')}Excel'den</button><button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>` })}
         ${ui.tabs('workforce', 'tab', [['day', 'Günlük Puantaj'], ['month', 'Aylık Cetvel & Hakediş'], ['list', 'Personel Listesi', C.scope('workers').length]], s.tab)}
         ${s.tab === 'month' ? monthView() : s.tab === 'list' ? listView() : dayView()}</div>`;
     },

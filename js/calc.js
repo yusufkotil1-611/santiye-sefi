@@ -75,15 +75,18 @@
   };
 
   /* ---------- hakediş motoru ---------- */
+  /* tevkifat: KDV'nin onda kaçını alıcı kesip devlete yatırır · stopajPct: yıllara yayılan işte gelir vergisi kesintisi
+     lines: kalemli hakediş (tutar kalemlerden) · extraAmt: hakedişe eklenen onaylı ek işler. Hiçbiri yoksa eski hesap aynen çalışır. */
   C.hakedisCalc = (contract, o) => {
-    const gross = U.round2((contract.amount * (o.cumPct - o.prevPct)) / 100);
+    const extraAmt = U.round2(o.extraAmt || 0), base = o.lines ? C.linesTotal(o.lines) : U.round2((contract.amount * (o.cumPct - o.prevPct)) / 100), gross = U.round2(base + extraAmt);
     const retention = U.round2((gross * (o.retentionPct || 0)) / 100);
     const stamp = o.stampOn ? U.round2(gross * 0.00948) : 0;
     const advance = Math.min(o.advance || 0, gross);
     const other = o.other || 0;
     const kdv = U.round2((gross * (o.kdvPct || 0)) / 100);
-    const total = U.round2(gross - retention - stamp - advance - other + kdv);
-    return { gross, retention, stamp, advance, other, kdv, total };
+    const tevk = U.round2((kdv * (+o.tevkifat || 0)) / 10), stopaj = U.round2((gross * (+o.stopajPct || 0)) / 100);
+    const total = U.round2(gross - retention - stamp - advance - other - stopaj + kdv - tevk);
+    return { gross, retention, stamp, advance, other, kdv, tevk, stopaj, extraAmt, total };
   };
   C.contractHakedis = (c) => SS.D.hakedis.filter((h) => h.contractId === c.id).sort((a, b) => a.no - b.no);
   C.contractStats = (c) => {

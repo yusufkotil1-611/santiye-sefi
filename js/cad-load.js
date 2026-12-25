@@ -28,10 +28,11 @@
 
   /* ---------- PDF ---------- */
   const pdfs = new Map();
+  L.pdfLib = async () => { await script('pdf.js'); const lib = window.pdfjsLib; if (location.protocol === 'file:') await script('pdf.worker.js'); lib.GlobalWorkerOptions.workerSrc = BASE + 'vendor/pdf.worker.js'; return lib; };
   async function pdfDoc(blobId) {
     if (pdfs.has(blobId)) return pdfs.get(blobId); await script('pdf.js'); const lib = window.pdfjsLib; if (location.protocol === 'file:') await script('pdf.worker.js'); lib.GlobalWorkerOptions.workerSrc = BASE + 'vendor/pdf.worker.js';
     const r = await SS.blob.get(blobId); if (!r) return null; let doc; try { doc = await lib.getDocument({ data: new Uint8Array(await r.value.arrayBuffer()), useSystemFonts: true, wasmUrl: BASE + 'vendor/pdf-wasm/' }).promise; } catch (e) { throw new Error(e.name === 'PasswordException' ? 'PDF parola korumalı; parolasız kopyasını yükleyin.' : 'PDF okunamadı.'); }
-    pdfs.forEach((d) => d.destroy()); pdfs.clear(); pdfs.set(blobId, doc); return doc;
+    pdfs.forEach((d) => d.loadingTask.destroy()); pdfs.clear(); pdfs.set(blobId, doc); return doc;
   }
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
   /* PDF sayfasındaki vektör çizgiler ve yazılar da sahneye alınır: köşeye yapışma, oda alanı, arama ve asistan PDF'te de çalışır */

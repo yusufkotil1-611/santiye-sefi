@@ -2,7 +2,7 @@
 (function () {
   const SS = window.SS;
   const KEY = 'santiyesefi.v1';
-  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters'];
+  const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters', 'extras', 'firmDocs'];
 
   const S = (SS.store = {
     data: null,
@@ -180,13 +180,15 @@
       const u = URL.createObjectURL(r.value); this.urls.set(id, u); return u;
     },
     /* Görseli küçültüp JPEG olarak saklar */
-    async putImage(file, max = 1400, q = 0.74) {
+    /* stamp: fotoğrafın altına eklenen yazı satırları (görüntünün üstünü kapatmaz) */
+    async putImage(file, max = 1400, q = 0.74, stamp = null) {
       const id = SS.U.id('img');
       if (file.type === 'image/svg+xml') { await this.put(id, file, { name: file.name, type: file.type }); return { id, name: file.name, type: file.type, size: file.size }; }
       const bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
       const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
-      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      const cv = document.createElement('canvas'); const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), fs = stamp && stamp.length ? Math.max(11, Math.round(Math.min(w / 30, 34))) : 0, bar = fs ? Math.round(fs * (1.32 * stamp.length + 0.7)) : 0; cv.width = w; cv.height = h + bar;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, w, h);
+      if (bar) { cx.fillStyle = '#15181c'; cx.fillRect(0, h, w, bar); cx.fillStyle = '#fff'; cx.textBaseline = 'top'; stamp.forEach((t, i) => { cx.font = `${i ? 500 : 700} ${fs}px system-ui, sans-serif`; cx.fillText(t, Math.round(fs * 0.7), h + Math.round(fs * (0.5 + i * 1.32)), w - Math.round(fs * 1.4)); }); }
       URL.revokeObjectURL(bmp.src);
       const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
       await this.put(id, blob, { name: file.name, type: 'image/jpeg' });

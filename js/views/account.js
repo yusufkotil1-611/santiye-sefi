@@ -10,7 +10,7 @@
 
   const ROLE = { owner: 'Sahip', admin: 'Yönetici', chief: 'Şantiye Şefi', accountant: 'Muhasebe', viewer: 'İzleyici' };
   const ROLE_HINT = { admin: 'Her şeyi yönetir, ekip ekler', chief: 'Finans + saha kayıtları', accountant: 'Yalnızca finans kayıtları', viewer: 'Yalnızca görüntüler (terminal sayılmaz)' };
-  const COLL = { projects: 'Şantiye', tasks: 'Görev', firms: 'Firma', expenses: 'Harcama', contracts: 'Sözleşme', hakedis: 'Hakediş', customers: 'Müşteri', units: 'Daire', workers: 'Personel', advances: 'Avans', payrolls: 'Bordro', materials: 'Malzeme', movements: 'Stok hareketi', drawings: 'Çizim', diary: 'Defter kaydı', safety: 'İSG kaydı', punch: 'Eksik/kusur', machines: 'Makine', machineLogs: 'Makine kaydı', reports: 'Rapor', concrete: 'Beton kaydı', orders: 'Satın alma', todos: 'Görev', meetings: 'Toplantı', appts: 'Randevu', leads: 'Aday müşteri', tickets: 'Servis talebi', quotes: 'Teklif', bids: 'Teklif karşılaştırma', cash: 'Kasa hareketi', cheques: 'Çek/senet', recurring: 'Sabit gider', visits: 'Kapı kaydı', certs: 'Personel belgesi', leaves: 'İzin', assets: 'Demirbaş', custody: 'Zimmet', risks: 'Risk kaydı', incidents: 'Olay kaydı', talks: 'İşbaşı konuşması', letters: 'Evrak', attendance: 'Puantaj', settings: 'Firma ayarları' };
+  const COLL = { projects: 'Şantiye', tasks: 'Görev', firms: 'Firma', expenses: 'Harcama', contracts: 'Sözleşme', hakedis: 'Hakediş', customers: 'Müşteri', units: 'Daire', workers: 'Personel', advances: 'Avans', payrolls: 'Bordro', materials: 'Malzeme', movements: 'Stok hareketi', drawings: 'Çizim', diary: 'Defter kaydı', safety: 'İSG kaydı', punch: 'Eksik/kusur', machines: 'Makine', machineLogs: 'Makine kaydı', reports: 'Rapor', concrete: 'Beton kaydı', orders: 'Satın alma', todos: 'Görev', meetings: 'Toplantı', appts: 'Randevu', leads: 'Aday müşteri', tickets: 'Servis talebi', quotes: 'Teklif', bids: 'Teklif karşılaştırma', cash: 'Kasa hareketi', cheques: 'Çek/senet', recurring: 'Sabit gider', visits: 'Kapı kaydı', certs: 'Personel belgesi', leaves: 'İzin', assets: 'Demirbaş', custody: 'Zimmet', risks: 'Risk kaydı', incidents: 'Olay kaydı', talks: 'İşbaşı konuşması', letters: 'Evrak', extras: 'Ek iş', firmDocs: 'Taşeron evrakı', attendance: 'Puantaj', settings: 'Firma ayarları' };
 
   SS.css(`
   .wl-err{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);font-size:13.5px;font-weight:600}
@@ -365,6 +365,7 @@
       reverted_role: `${n.count} değişiklik, rolünüz (${esc(ROLE[n.role] || n.role)}) için yetkili olmadığından geri alındı.`,
       reverted_server: `${what}: sunucu bu değişikliği kabul etmedi, eski haline döndü.`,
       rejected: `${what}: ${esc(C().msg({ message: n.code }))} — yalnızca bu cihazda kalıyor, bulutta yok.`,
+      waiting: `${what}: sunucu bu kayıt türüne henüz hazır değil. Kayıt bu cihazda duruyor, hazır olunca kendiliğinden gönderilir.`,
       storage_quota: 'Depolama kotası doldu: yeni fotoğraf/belgeler yüklenmedi.',
       blob_failed: 'Bir dosya yüklenemedi (sonra yeniden denenecek).',
     }[n.kind] || esc(n.kind);

@@ -123,8 +123,8 @@
       <div class="card ph"><div class="ph-t"><span class="badge ${s[1]}">${s[0]}</span><h2>${esc(p.name)}</h2><div class="ph-meta"><span>${I('pin')}${esc(p.location)}</span><span>${I('calendar')}${U.fmtDate(p.start)} → ${U.fmtDate(p.end)}</span><span>${I('building')}${U.num(p.area)} m²</span><span>${I('user')}${esc(p.owner || '—')}</span></div>
         <div class="row wrap" style="margin-top:14px"><button class="btn ${C.active() === id ? 'soft' : 'primary'}" data-action="proj.select" data-id="${id}">${I('eye')}${C.active() === id ? 'Seçili şantiye' : 'Bu şantiyeyi seç'}</button><button class="btn" data-action="proj.edit" data-id="${id}">${I('edit')}Düzenle</button></div></div>
         ${G.ring(pg, { size: 128, stroke: 13, sub: `plan %${U.num(pl)}` })}</div>
-      ${ui.tabs('projdetail', 'tab', [['genel', 'Genel Bakış'], ['bloklar', 'Blok & Kat İlerlemesi'], ['isler', 'İş Kalemleri', nT]], st.tab)}
-      ${st.tab === 'genel' ? overview(p) : st.tab === 'bloklar' ? blocksView(p) : taskTable(p)}</div>`;
+      ${ui.tabs('projdetail', 'tab', [['genel', 'Genel Bakış'], ['bloklar', 'Blok & Kat İlerlemesi'], ['isler', 'İş Kalemleri', nT], ['sgk', 'SGK işçilik']], st.tab)}
+      ${st.tab === 'genel' ? overview(p) : st.tab === 'bloklar' ? blocksView(p) : st.tab === 'sgk' ? SS.labor.tab(p) : taskTable(p)}</div>`;
   }
 
   SS.views.projects = { title: (id) => (id ? (C.proj(id) || {}).shortName || 'Proje' : 'Projeler'), render: (id) => (id ? detail(id) : list()) };
