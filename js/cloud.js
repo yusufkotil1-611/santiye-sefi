@@ -30,6 +30,7 @@
     invite_invalid: 'Davet kodu geçersiz veya kullanılmış', invite_expired: 'Davetin süresi dolmuş', invite_email_mismatch: 'Bu davet başka bir e-posta adresi için gönderilmiş',
     already_member: 'Bu kişi zaten firmada', member_not_found: 'Üye bulunamadı', invalid_name: 'Ad en az 2 karakter olmalı', invalid_email: 'E-posta adresi geçersiz',
     invalid_role: 'Geçersiz rol', invalid_device: 'Cihaz kaydı geçersiz', device_revoked: 'Bu cihaz çıkarıldı', device_unknown: 'Cihaz kayıtlı değil', storage_quota: 'Depolama kotanız doldu',
+    invalid_push: 'Bildirim adresi geçersiz', invalid_request: 'Geçersiz istek', method_not_allowed: 'Geçersiz istek',
     invalid_blob: 'Dosya kaydı geçersiz', invalid_batch: 'Geçersiz istek',
   };
   const AUTHMSG = [

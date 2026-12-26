@@ -142,7 +142,7 @@
      Firma yok / firma seç / bağlantı gerekli
      ===================================================================== */
   A.noWorkspace = () => new Promise((resolve) => {
-    wlShell(`<div><h1>Firmanızı kurun</h1><p style="margin-top:6px">Şantiye verileriniz bir <b>firmaya</b> bağlıdır; ekibiniz aynı veriyi paylaşır. 14 gün ücretsiz deneme başlar.</p></div>
+    wlShell(`<div><h1>Firmanızı kurun</h1><p style="margin-top:6px">Şantiye verileriniz bir <b>firmaya</b> bağlıdır; ekibiniz aynı veriyi paylaşır. 14 gün ücretsiz deneme başlar; denemede sizinle birlikte 3 kişi çalışabilir.</p></div>
       <input class="wl-in sm" id="acFirm" type="text" maxlength="60" autocomplete="organization" placeholder="Firma adı" aria-label="Firma adı">
       ${errBox()}<button class="btn primary block" id="acGo">${I('building')}Firmayı oluştur</button>
       <div class="wl-info">Bir iş arkadaşınız sizi davet ettiyse aşağıya <b>davet kodunu</b> yapıştırın.</div>
@@ -279,7 +279,7 @@
   };
 
   /* Kabuk çizildikten sonra: açılışta oluşan bildirimler (ör. davet sonucu) */
-  A.afterShell = () => { if (A.notice) { ui.toast(A.notice[0], A.notice[1]); A.notice = null; } };
+  A.afterShell = () => { if (SS.push) SS.push.init(); if (SS.aiCloud) SS.aiCloud.load(); if (A.notice) { ui.toast(A.notice[0], A.notice[1]); A.notice = null; } };
 
   A.signOut = async (force) => {
     const c = C(), eng = c.engine;
@@ -290,6 +290,7 @@
     });
     if (!ok) return;
     if (!force && pending) { try { await c.syncNow(); } catch (e) { /* */ } if (eng.pendingCount() && !(await ui.confirm({ title: 'Eşitlenemeyen değişiklikler var', text: `<b>${eng.pendingCount()} değişiklik</b> buluta gönderilemedi. Yine de çıkış yapılsın mı?`, ok: 'Yine de çık' }))) return; }
+    if (SS.push && SS.push.on) await SS.push.disable().catch(() => {});                 // bu cihaza artık firmanın bildirimi gelmesin
     SS.store.frozen = true; clearTimeout(SS.store._t);                   // önce depoyu dondur: sayfa yenilenirken (pagehide) silinen veri geri yazılmasın
     const wsId = c.ws; await c.signOut(); c.setActiveWs(null); if (wsId) await c.clearLocal(wsId);
     location.reload();

@@ -6,7 +6,7 @@
     title: 'Ayarlar & Yedek',
     mount(el) { if (SS.history) SS.history.panel(el.querySelector('#histBox')); },
     render() {
-      const c = SS.cfg, n = SS.store.COLLS.reduce((t, k) => t + SS.D[k].length, 0), cloud = !!(SS.cloud && SS.cloud.enabled);
+      const c = SS.cfg, n = SS.store.COLLS.reduce((t, k) => t + SS.D[k].length, 0), cloud = !!(SS.cloud && SS.cloud.enabled), push = !!(SS.push && SS.push.configured()), ai = SS.aiCloud && SS.aiCloud.on() ? SS.aiCloud.state || {} : null;
       const f = (label, key, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input class="input" type="${type}" data-cfg="${key}" value="${esc(c[key])}" ${extra}></div>`;
       return `<div class="page">${ui.head({ title: 'Ayarlar & Yedek', sub: 'Firma bilgileri, tercihler ve veri yönetimi' })}
       <div class="grid g-2">
@@ -19,7 +19,8 @@
         <div class="card pad stack"><h3>Randevu ve Çalışma Saatleri</h3><p class="muted">Boş saat önerileri bu saatlere göre hesaplanır.</p>
           <div class="fgrid"><div class="fld half"><label>Başlangıç</label><input class="input" type="time" data-cfg="workStart" value="${esc(c.workStart)}"></div><div class="fld half"><label>Bitiş</label><input class="input" type="time" data-cfg="workEnd" value="${esc(c.workEnd)}"></div></div>
           <div class="fld"><label>Çalışma günleri</label><div class="row wrap">${[[1, 'Pzt'], [2, 'Sal'], [3, 'Çar'], [4, 'Per'], [5, 'Cum'], [6, 'Cmt'], [0, 'Paz']].map(([d, l]) => `<button class="btn sm ${(c.workDays || []).includes(d) ? 'primary' : 'ghost'}" aria-pressed="${(c.workDays || []).includes(d)}" data-action="set.day" data-d="${d}">${l}</button>`).join('')}</div></div>
-          <div class="row wrap"><button class="btn" data-action="set.notify">${I('bell')}Bildirimleri aç</button></div><p class="sub">Hatırlatmalar uygulama açıkken gelir. Kapalıyken de uyarı istiyorsanız randevuyu .ics ile telefon takviminize aktarın.</p></div>
+          <div class="row wrap"><button class="btn" data-action="set.notify">${I('bell')}${push && SS.push.on ? 'Bu cihazda bildirimleri kapat' : 'Bildirimleri aç'}</button></div><p class="sub">${push ? 'Randevu hatırlatmaları ve sabah özeti, uygulama kapalıyken de bu cihaza gelir. iPhone’da önce uygulamayı ana ekrana ekleyin.' : 'Hatırlatmalar uygulama açıkken gelir. Kapalıyken de uyarı istiyorsanız randevuyu .ics ile telefon takviminize aktarın.'}</p></div>
+        ${ai ? `<div class="card pad stack"><h3>Yapay Zekâ</h3><p class="muted">Cihazdaki asistanın çözemediği sorular, izninizle Claude’a sorulur. ${ai.consent ? 'İzin verdiniz; giden bilgiler izin ekranında yazar.' : 'Şu anda izin vermediniz; sorularınız cihazda kalır.'}${ai.limit ? ` Bu ay ${ai.used}/${ai.limit} soru kullanıldı.` : ''}</p><div class="row wrap"><button class="btn ${ai.consent ? 'danger-ghost' : ''}" data-action="set.aiConsent">${ai.consent ? 'İzni geri al' : 'Yapay zekâyı aç'}</button></div></div>` : ''}
         <div class="card pad stack"><h3>Menüde Görünen Sayfalar</h3><p class="muted">Kullanmadığınız sayfaları gizleyin. Kayıtlar silinmez, istediğinizde geri açabilirsiniz.</p>
           <div class="row wrap">${ui.NAV.flatMap((g) => g.items).filter((i) => !ui.LOCKED.includes(i.id)).map((i) => `<button class="btn sm ${ui.modOn(i) ? 'soft' : 'ghost'}" aria-pressed="${ui.modOn(i)}" data-action="set.mod" data-k="${i.id}">${I(ui.modOn(i) ? 'eye' : 'eyeOff')}${i.t}</button>`).join('')}</div></div>
         <div class="card pad stack"><h3>Hava Durumu</h3><p class="muted">Saha hava durumu ve iş uygunluğu için açık hava servisi (Open-Meteo) kullanılır. Etkinleştirince yalnızca şantiyenin <b>yer adı</b> gönderilir; başka veri gönderilmez. İnternet gerekir, son veri çevrimdışı da görünür.</p>

@@ -23,7 +23,7 @@
   .bub ul{margin:6px 0 2px;padding-left:18px}.bub li{margin:3px 0}
   .ai-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.ai-links .btn:disabled{opacity:.55}
   .ai-sep{border:0;border-top:1px dashed var(--line);margin:12px 0}
-  .ai-tools{display:flex;gap:2px;margin-top:8px;margin-left:-6px}.ai-tools button{border:0;background:none;color:var(--muted);width:30px;height:28px;border-radius:8px;display:grid;place-items:center;cursor:pointer}.ai-tools button:hover{background:var(--track);color:var(--ink)}.ai-tools .ic{width:15px;height:15px}
+  .ai-tools{display:flex;gap:2px;margin-top:8px;margin-left:-6px}.ai-tools button{border:0;background:none;color:var(--muted);width:30px;height:28px;border-radius:8px;display:grid;place-items:center;cursor:pointer}.ai-tools button:hover{background:var(--track);color:var(--ink)}.ai-tools .ic{width:15px;height:15px}.ai-tools .ai-cloud{width:auto;display:flex;align-items:center;gap:5px;padding:0 8px;font:inherit;font-size:13px}
   .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 12px}.chips .chip{font-size:13px;padding:7px 12px}
   .chat-in{display:flex;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line-2);background:var(--surface)}
   .chat-in input{flex:1;min-height:46px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px;background:var(--surface-2);font:inherit;color:var(--ink);outline:none;min-width:0}.chat-in input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
@@ -781,7 +781,7 @@
   const btn = (a, done) => `<button class="btn sm soft" data-action="ai.act" data-act="${esc(a.action)}" ${Object.entries(a.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}${done && SAVE_ACTS.includes(a.action) ? ' disabled data-done="1"' : ''}>${I(a.icon || 'plus')}${esc(a.label)}</button>`;
   const lnk = (l) => `<a class="btn sm" href="#/${l.route}">${I('chevR')}${esc(l.label)}</a>`;
   const msgHtml = (m, fresh) => m.me ? `<div class="msg me ${fresh ? 'new' : ''}"><div class="bub">${esc(m.text)}</div></div>`
-    : `<div class="msg bot ${fresh ? 'new' : ''}"><span class="av kpi-ic">${I('sparkles')}</span><div class="bub">${m.html}${(m.actions || []).length || (m.links || []).length || m.share ? `<div class="ai-links">${m.share ? `<button class="btn sm primary" data-action="ai.share" data-mid="${m.id}">${I('send')}Paylaş (WhatsApp)</button><button class="btn sm" data-action="ai.copy" data-mid="${m.id}">${I('copy')}Kopyala</button>` : ''}${(m.actions || []).map((a) => btn(a, m.done)).join('')}${(m.links || []).map(lnk).join('')}</div>` : ''}${m.done ? `<div class="sub" style="margin-top:6px">${I('check')} ${esc(m.done)}</div>` : ''}<div class="ai-tools"><button data-action="ai.copy" data-mid="${m.id}" title="Kopyala" aria-label="Kopyala">${I('copy')}</button><button data-action="ai.share" data-mid="${m.id}" title="Paylaş" aria-label="Paylaş">${I('send')}</button></div></div></div>`;
+    : `<div class="msg bot ${fresh ? 'new' : ''}"><span class="av kpi-ic">${I('sparkles')}</span><div class="bub">${m.html}${(m.actions || []).length || (m.links || []).length || m.share ? `<div class="ai-links">${m.share ? `<button class="btn sm primary" data-action="ai.share" data-mid="${m.id}">${I('send')}Paylaş (WhatsApp)</button><button class="btn sm" data-action="ai.copy" data-mid="${m.id}">${I('copy')}Kopyala</button>` : ''}${(m.actions || []).map((a) => btn(a, m.done)).join('')}${(m.links || []).map(lnk).join('')}</div>` : ''}${m.done ? `<div class="sub" style="margin-top:6px">${I('check')} ${esc(m.done)}</div>` : ''}<div class="ai-tools"><button data-action="ai.copy" data-mid="${m.id}" title="Kopyala" aria-label="Kopyala">${I('copy')}</button><button data-action="ai.share" data-mid="${m.id}" title="Paylaş" aria-label="Paylaş">${I('send')}</button>${m.askCloud && SS.aiCloud && SS.aiCloud.on() ? `<button class="ai-cloud" data-action="ai.cloud" data-q="${esc(m.askCloud)}">${I('sparkles')}Yapay zekâya sor</button>` : ''}</div></div></div>`;
   const typingHtml = `<div class="msg bot" id="aiTyping"><span class="av kpi-ic">${I('sparkles')}</span><div class="bub"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
   const scrollEl = () => document.getElementById('chatScroll');
   const scrollDown = () => requestAnimationFrame(() => { const el = scrollEl(); if (el) el.scrollTop = el.scrollHeight; });
@@ -793,20 +793,22 @@
 
   const delay = (ms) => new Promise((r) => setTimeout(r, ms));
   /* Mesaj gönderme: hiçbir zaman "meşgul" kilidi yoktur; cevaplar sıraya girer, sayaç try/finally ile garanti sıfırlanır. */
-  function send(text) {
+  function send(text, cloud) {
     text = String(text || '').trim().slice(0, 500); if (!text) return;
     const s = S(); pushMsg({ me: true, text }); s.pending++; setTyping(true); scrollDown();
     s.chain = s.chain.then(async () => {
       try {
-        await delay(260 + Math.min(340, text.length * 6));
-        let a; try { a = answer(text, s.ctx); } catch (e) { console.error(e); a = { html: 'Bu analiz sırasında bir hata oluştu, tekrar dener misiniz? <span class="sub">(' + esc(e.message) + ')</span>', intent: 'error' }; }
-        if (!['unknown', 'error', 'multi'].includes(a.intent)) s.ctx = { intent: a.intent, n: a.fixed || N(text), range: a.range, ent: a.ent };
+        const K = SS.aiCloud, on = !!(K && K.on());
+        if (!cloud) await delay(260 + Math.min(340, text.length * 6));
+        let a; try { a = cloud ? await K.ask(text, s.msgs) : answer(text, s.ctx);
+          if (on && a.intent === 'unknown') { if ((K.state || {}).consent) a = await K.ask(text, s.msgs); else a.askCloud = text; } else if (on && !cloud && a.intent !== 'error') a.askCloud = text; } catch (e) { console.error(e); a = { html: 'Bu analiz sırasında bir hata oluştu, tekrar dener misiniz? <span class="sub">(' + esc(e.message) + ')</span>', intent: 'error' }; }
+        if (!['unknown', 'error', 'multi', 'cloud'].includes(a.intent)) s.ctx = { intent: a.intent, n: a.fixed || N(text), range: a.range, ent: a.ent };
         s.pending = Math.max(0, s.pending - 1);
         pushMsg(Object.assign({ me: false }, a)); setChips(a.chips); SS.sound.pop();
       } catch (e) { console.error(e); s.pending = 0; setTyping(false); }
     });
   }
-  SS.ai.send = send;
+  SS.ai.send = send; SS.ai.sendCloud = (q) => send(q, true);
 
   const htmlToText = (h) => { const d = document.createElement('div'); d.innerHTML = String(h).replace(/<li>/gi, '• ').replace(/<hr[^>]*>/gi, '\n———\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(tr|li|p|div)>/gi, '\n').replace(/<\/t[dh]>/gi, '  '); return d.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
   const getMsg = (id) => S().msgs.find((m) => m.id === id);
@@ -873,7 +875,7 @@
     title: 'Şantiye AI',
     render() {
       S(); const ins = C.insights();
-      return `<div class="page ai-page">${ui.head({ title: 'Şantiye AI', sub: 'Verilerinizi analiz eden, hesap yapan ve saha sorularını yanıtlayan asistan', actions: `<span class="badge ok">${I('shield')}Yerel analiz · veriler cihazınızdan çıkmaz</span>` })}
+      return `<div class="page ai-page">${ui.head({ title: 'Şantiye AI', sub: 'Verilerinizi analiz eden, hesap yapan ve saha sorularını yanıtlayan asistan', actions: `<span class="badge ok">${I('shield')}${SS.aiCloud && SS.aiCloud.on() ? 'İzniniz olmadan hiçbir veri yapay zekâya gitmez' : 'Yerel analiz · veriler cihazınızdan çıkmaz'}</span>` })}
         <div class="ai-grid"><div class="card chat"><div class="chat-head"><span class="av">${I('sparkles')}</span><div><b>Şantiye AI</b><small><i></i>Çevrimdışı çalışır</small></div><span class="grow"></span><button class="btn sm ghost" data-action="ai.topics">${I('list')}<span>Neler sorabilirim?</span></button><button class="icon-btn" data-action="ai.clear" title="Sohbeti temizle" aria-label="Sohbeti temizle">${I('trash')}</button></div>
           ${ui.region('ai-chat', chatHtml)}<div class="chips" id="aiChips">${chipsHtml()}</div>
           <form class="chat-in" data-ai-form autocomplete="off"><input type="text" name="q" maxlength="500" placeholder="Örn: Bugün ne yapmalıyım? / 12x8 m 20 cm döşeme kaç m³?" autocomplete="off" aria-label="Soru">${SR ? `<button class="btn" type="button" data-action="ai.mic" aria-label="Sesli soru" title="Sesli soru">${I('mic')}</button>` : ''}<button class="btn primary" type="submit" aria-label="Gönder">${I('send')}</button></form></div>

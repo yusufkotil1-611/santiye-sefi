@@ -14,6 +14,10 @@ window.SS_CONFIG = {
   launched: true,
   /* true: davetler Edge Function (invite-send) ile e-postayla gönderilir. Fonksiyonlar dağıtılıp e-posta sağlayıcısı (RESEND_API_KEY) ayarlanınca açın. */
   emailInvites: false,
+  /* true: cihazdaki asistanın çözemediği sorular, kullanıcı açık rıza verirse Claude'a sorulur (ai-chat fonksiyonu + ANTHROPIC_API_KEY kurulunca açın) */
+  cloudAI: false,
+  /* Uygulama kapalıyken bildirim: VAPID AÇIK anahtarı (push-send fonksiyonu ve zamanlayıcı kurulunca yazın). Boşsa hatırlatmalar yalnızca uygulama açıkken gelir */
+  pushKey: '',
   /* Hukuki sayfa adresleri (Faz 3'te site yayınlanınca doldurulur); boşsa metin bağlantısız görünür */
   termsUrl: 'https://e-sefim.shop/kullanim-kosullari.html',
   privacyUrl: 'https://e-sefim.shop/gizlilik-kvkk.html',

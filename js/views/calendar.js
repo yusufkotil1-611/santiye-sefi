@@ -194,7 +194,7 @@
       if (sent[key] || now < at - a.remind * 6e4 || now > at + 5 * 6e4) return; sent[key] = now; ch = true;
       const mn = Math.round((at - now) / 6e4), when = mn <= 1 ? 'şimdi' : mn < 90 ? `${mn} dk sonra` : `${U.relDays(a.date)} ${a.time}`;
       ui.toast(`<b>${esc(a.title)}</b> · ${when}`, 'info', { action: { label: 'Aç', run: () => detail(a.id) }, ms: 15000 }); SS.sound.ok();
-      try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(a.title, { body: `${when}${a.person ? ' · ' + a.person : ''}${a.place ? ' · ' + a.place : ''}`, icon: 'icons/icon-192.png', tag: key }); n.onclick = () => { window.focus(); detail(a.id); }; } } catch (e) { /* bazı mobil tarayıcılar yalnızca servis çalışanından izin verir */ }
+      try { if (!(SS.push && SS.push.on) && 'Notification' in window && Notification.permission === 'granted') { const n = new Notification(a.title, { body: `${when}${a.person ? ' · ' + a.person : ''}${a.place ? ' · ' + a.place : ''}`, icon: 'icons/icon-192.png', tag: key }); n.onclick = () => { window.focus(); detail(a.id); }; } } catch (e) { /* bazı mobil tarayıcılar yalnızca servis çalışanından izin verir */ }
     });
     if (ch) { Object.keys(sent).forEach((k) => { if (now - sent[k] > 6048e5) delete sent[k]; }); try { localStorage.setItem(RK, JSON.stringify(sent)); } catch (e) { /* */ } }
   }
