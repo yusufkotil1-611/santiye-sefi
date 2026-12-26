@@ -41,11 +41,12 @@
   SS.views.todos = {
     title: 'Görevler',
     render() {
-      const st = ui.vs('todos', { tab: 'tasks', showDone: false }), all = vis(), open = all.filter(C.todoOpen), d = U.today();
+      const st = ui.vs('todos', { tab: 'tasks', showDone: false }), mt = SS.can.read('meetings'); if (!mt) st.tab = 'tasks';
+      const all = vis(), open = all.filter(C.todoOpen), d = U.today();
       const kpis = `<div class="grid g-4 kpis">${ui.kpi({ label: 'Açık görev', value: open.length, fmt: 'num', icon: 'list', tone: 'info', sub: 'tamamlanmayı bekleyen' })}${ui.kpi({ label: 'Bugün', value: open.filter((t) => t.due === d).length, fmt: 'num', icon: 'calendar', tone: 'brand', sub: 'bugün bitmesi gereken' })}${ui.kpi({ label: 'Geciken', value: open.filter((t) => t.due && t.due < d).length, fmt: 'num', icon: 'alert', tone: open.some((t) => t.due && t.due < d) ? 'bad' : 'ok', sub: 'tarihi geçmiş' })}${ui.kpi({ label: 'Bu hafta bitti', value: all.filter((t) => t.status === 'Bitti' && t.done && t.done >= U.addDays(d, -6)).length, fmt: 'num', icon: 'check', tone: 'ok', sub: 'son 7 günde tamamlanan' })}</div>`;
       const add = `<form class="card qadd" data-todo-form autocomplete="off"><input type="text" name="t" maxlength="200" placeholder="Yeni görev… (ör. cuma betonu için pompa ayarla)" aria-label="Yeni görev"><select class="select" name="d" aria-label="Tarih"><option value="">Tarihsiz</option><option value="0" selected>Bugün</option><option value="1">Yarın</option><option value="3">3 gün sonra</option><option value="7">1 hafta sonra</option></select><button class="btn primary" type="submit">${I('plus')}Ekle</button></form>`;
       return `<div class="page">${ui.head({ title: 'Görevler & Toplantılar', sub: 'Yapılacak işler, hatırlatmalar ve toplantı tutanakları', actions: st.tab === 'meet' ? `<button class="btn primary" data-action="meet.new">${I('plus')}Tutanak Yaz</button>` : `${SS.exp.menu('todos')}<button class="btn primary" data-action="todo.new">${I('plus')}Ayrıntılı Görev</button>` })}
-        ${ui.tabs('todos', 'tab', [['tasks', 'Görevler', open.length], ['meet', 'Toplantı Tutanakları', SS.D.meetings.length]], st.tab)}
+        ${ui.tabs('todos', 'tab', [['tasks', 'Görevler', open.length], ...(mt ? [['meet', 'Toplantı Tutanakları', SS.D.meetings.length]] : [])], st.tab)}
         ${st.tab === 'meet' ? meetBody() : kpis + add + `<div class="stack">${tasksBody()}</div>`}</div>`;
     },
   };

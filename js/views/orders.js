@@ -75,7 +75,7 @@
     const o = SS.store.find('orders', el.dataset.id), i = FLOW.indexOf(o.status), nx = FLOW[i + 1]; if (!nx) return;
     if (nx === 'Teslim') {
       SS.store.upd('orders', o.id, { status: 'Teslim', deliveredDate: U.today() }); ui.rerender(); ui.toast('Teslim alındı olarak işaretlendi');
-      if (o.materialId && SS.store.find('materials', o.materialId) && (await ui.confirm({ title: 'Stoğa giriş yapılsın mı?', text: `<b>${esc(o.item)}</b> — ${U.num(o.qty, 1)} ${esc(o.unit)} için malzeme girişi formunu açayım mı?`, ok: 'Evet, aç', danger: false }))) SS.actions['stock.in']({ dataset: { mid: o.materialId } });
+      if (SS.can.action('stock.in') && o.materialId && SS.store.find('materials', o.materialId) && (await ui.confirm({ title: 'Stoğa giriş yapılsın mı?', text: `<b>${esc(o.item)}</b> — ${U.num(o.qty, 1)} ${esc(o.unit)} için malzeme girişi formunu açayım mı?`, ok: 'Evet, aç', danger: false }))) SS.actions['stock.in']({ dataset: { mid: o.materialId } });
       return;
     }
     SS.store.upd('orders', o.id, { status: nx }); ui.rerender(); ui.toast(`Durum: ${nx}`);

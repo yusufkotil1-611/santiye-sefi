@@ -26,7 +26,7 @@
 
   function quick() {
     const q = [['exp.new', 'receipt', 'Harcama Gir', 'brand'], ['stock.in', 'box', 'Malzeme Girişi', 'ok'], ['stock.out', 'arrowUp', 'Malzeme Çıkışı', 'warn'], ['wf.today', 'users', 'Puantaj Al', 'info'], ['diary.new', 'book', 'Defter Yaz', 'brand'], ['safety.check', 'shield', 'İSG Kontrolü', 'ok'], ['punch.new', 'flag', 'Eksik / Kusur', 'bad'], ['appt.new', 'calendar', 'Randevu Ver', 'info'],
-      ...(SS.can.write('diary') ? [] : [['scan.open', 'camera', 'Fatura Okut', 'info'], ['cash.in', 'wallet', 'Kasa Hareketi', 'ok'], ['extra.new', 'pen', 'Ek İş', 'warn'], ['chq.new', 'receipt', 'Çek / Senet', 'brand'], ['cust.new', 'user', 'Müşteri Ekle', 'info']])].filter(([a]) => SS.can.action(a));
+      ...[['scan.open', 'camera', 'Fatura Okut', 'info'], ['cash.in', 'wallet', 'Kasa Hareketi', 'ok'], ['extra.new', 'pen', 'Ek İş', 'warn'], ['chq.new', 'receipt', 'Çek / Senet', 'brand'], ['cust.new', 'user', 'Müşteri Ekle', 'info'], ['hk.new', 'clipboard', 'Hakediş', 'brand'], ['lead.new', 'phone', 'Aday Müşteri', 'ok'], ['tkt.new', 'wrench', 'Servis Talebi', 'warn'], ['quote.new', 'file', 'Teklif', 'brand'], ['order.new', 'cart', 'Sipariş', 'brand'], ['bid.new', 'target', 'Fiyat Karşılaştır', 'ok'], ['concrete.new', 'cube', 'Beton Dökümü', 'info'], ['mach.log', 'clock', 'Makine Çalışması', 'warn'], ['visit.in', 'gate', 'Giriş Kaydet', 'ok'], ['ltr.new', 'mail', 'Evrak', 'brand'], ['meet.new', 'note', 'Toplantı Tutanağı', 'ok'], ['cert.new', 'badge', 'Belge', 'ok'], ['leave.new', 'sun', 'İzin', 'warn'], ['inc.new', 'alert', 'Kaza / Olay', 'bad'], ['todo.new', 'check', 'Görev Ekle', 'info']]].filter(([a]) => SS.can.action(a)).slice(0, 8);
     if (!q.length) return todayCard();
     return `<div class="card pad"><div class="card-h flush"><h3>Hızlı İşlemler</h3></div><div class="qgrid">${q.map(([a, i, t, tn]) => `<button class="qbtn" data-action="${a}"><span class="kpi-ic tone-${tn}">${I(i)}</span><span>${t}</span></button>`).join('')}</div></div>`;
   }
@@ -73,11 +73,12 @@
     const lastD = C.scope('diary').sort((a, b) => b.date.localeCompare(a.date))[0];
     const wi = lastD ? SS.C.weather.find((w) => w.k === lastD.weather) : null;
     const row = (ok, label, sub, action) => `<div class="trow ${ok ? 'done' : ''}"><span class="tick">${ok ? I('check') : ''}</span><span class="grow"><b>${label}</b><small>${sub}</small></span>${ok ? '' : `<button class="btn sm soft" data-action="${action}">Yap</button>`}</div>`;
+    const rd = SS.can.read;
     return `<div class="card"><div class="card-h"><h3>Bugün Sahada</h3>${wi ? `<span class="badge info">${I(wi.icon)}${lastD.weather} ${lastD.temp}°</span>` : ''}</div><div class="card-b stack" style="gap:6px">
-      <div class="row between"><span class="muted">Sahadaki kişi</span><b class="big">${pr.heads}</b></div>
+      ${rd('attendance') ? `<div class="row between"><span class="muted">Sahadaki kişi</span><b class="big">${pr.heads}</b></div>` : ''}
       ${pr.total ? `<div class="bar" title="Puantaj"><i class="${pr.marked === pr.total ? 'ok' : 'brand'}" style="width:${(pr.marked / pr.total) * 100}%"></i></div><small class="muted">Puantaj: ${pr.marked}/${pr.total} kişi işaretlendi</small>` : ''}
       <div class="divider" style="margin:8px 0"></div>
-      ${row(pr.total && pr.marked === pr.total, 'Puantaj', `${pr.marked}/${pr.total} kişi`, 'wf.today')}${row(!!dir, 'Günlük defter', dir ? 'Yazıldı' : 'Henüz yazılmadı', 'diary.new')}${row(!!sf, 'İSG kontrolü', sf ? `Skor %${sf.score}` : 'Yapılmadı', 'safety.check')}</div></div>`;
+      ${!rd('attendance') ? '' : row(pr.total && pr.marked === pr.total, 'Puantaj', `${pr.marked}/${pr.total} kişi`, 'wf.today')}${row(!!dir, 'Günlük defter', dir ? 'Yazıldı' : 'Henüz yazılmadı', 'diary.new')}${row(!!sf, 'İSG kontrolü', sf ? `Skor %${sf.score}` : 'Yapılmadı', 'safety.check')}</div></div>`;
   }
 
   function projectsCard() {
@@ -132,8 +133,8 @@
     return `<div class="card"><div class="card-h"><h3>Kısa Durum</h3></div><div class="card-b"><div class="ag">${r.map(([to, i, l, v, c]) => `<a class="ag-i" href="#/${to}"><span class="muted">${I(i)}</span><span class="grow">${l}</span><b class="${c || ''}">${v}</b></a>`).join('') || '<p class="muted">Kasa, teklif, belge ve ziyaretçi kayıtları girildikçe burada özetlenir.</p>'}</div></div></div>`;
   }
   const CARDS = [['wx', 'Hava durumu'], ['kpi', 'Özet rakamlar'], ['program', 'Bugünün programı'], ['alerts', 'Uyarılar'], ['cash', 'Nakit akışı'], ['pulse', 'Kısa durum'], ['expense', 'Harcama dağılımı'], ['sales', 'Satış'], ['ai', 'Şantiye AI'], ['projects', 'Şantiyeler'], ['today', 'Bugün sahada']];
-  const NEED = { cash: 'cash', expense: 'expenses', sales: 'units', projects: 'diary', today: 'diary', wx: 'diary' };
-  const seen = (k) => !NEED[k] || SS.can.read(NEED[k]), on = (k) => seen(k) && !(SS.cfg.dashHidden || []).includes(k);
+  const NEED = { cash: 'cash', expense: 'expenses', sales: 'units', today: 'diary', wx: 'diary', program: 'appts' }, ON = { projects: 'projects', ai: 'ai' };
+  const seen = (k) => (!NEED[k] || SS.can.read(NEED[k])) && (!ON[k] || SS.can.page(ON[k])), on = (k) => seen(k) && !(SS.cfg.dashHidden || []).includes(k);
   const row = (cls, l) => { const x = l.filter(([k]) => on(k)); return !x.length ? '' : x.length === 1 ? x[0][1]() : `<div class="grid ${x.length === l.length ? cls : 'g-2'}">${x.map((y) => y[1]()).join('')}</div>`; };
   SS.actions['dash.edit'] = () => ui.form({ title: 'Ana sayfayı düzenle', cls: 'small', values: Object.fromEntries(CARDS.map(([k]) => ['k_' + k, on(k)])), fields: CARDS.filter(([k]) => seen(k)).map(([k, l]) => ({ name: 'k_' + k, label: '', type: 'check', text: l })), onSubmit(v) { SS.cfg.dashHidden = CARDS.map((c) => c[0]).filter((k) => seen(k) && !v['k_' + k]); SS.store.save(); ui.rerender(); ui.toast('Ana sayfa düzenlendi'); } });
 
@@ -141,12 +142,36 @@
     const t = U.today(), pid = C.active(), name = pid === 'all' ? 'Tüm şantiyeler' : ui.projectName(pid), pr = C.presentToday(), dr = C.scope('diary').find((d) => d.date === t), sf = C.scope('safety').find((d) => d.date === t);
     const exp = C.expenses({ from: t, to: t }), mv = SS.D.movements.filter((m) => m.date === t && (pid === 'all' || m.projectId === pid)), al = C.alerts().filter((a) => a.level !== 'info').slice(0, 4);
     return [`🏗️ ${SS.cfg.company || 'Şantiye'} — ${name}`, `📅 ${U.fmtDateLong(t)}`, '',
-      `👷 Sahada: ${pr.heads} kişi${pr.total ? ` (puantaj ${pr.marked}/${pr.total})` : ''}`, dr ? `🌤️ Hava: ${dr.weather}${dr.temp != null && dr.temp !== '' ? ' ' + dr.temp + '°C' : ''}${dr.stopped ? ` · iş durması ${dr.stopHours} sa` : ''}` : '', dr && dr.work ? `🔨 Yapılan işler: ${dr.work}` : '',
+      SS.can.read('attendance') ? `👷 Sahada: ${pr.heads} kişi${pr.total ? ` (puantaj ${pr.marked}/${pr.total})` : ''}` : '', dr ? `🌤️ Hava: ${dr.weather}${dr.temp != null && dr.temp !== '' ? ' ' + dr.temp + '°C' : ''}${dr.stopped ? ` · iş durması ${dr.stopHours} sa` : ''}` : '', dr && dr.work ? `🔨 Yapılan işler: ${dr.work}` : '',
       mv.length ? `📦 Malzeme: ${mv.map((m) => { const x = SS.D.materials.find((y) => y.id === m.materialId) || {}; return `${m.type === 'giris' ? '+' : '-'}${U.num(m.qty, 1)} ${x.unit || ''} ${x.name || ''}`; }).join(', ')}` : '', exp.length ? `💸 Bugünkü harcama: ${U.money(U.sum(exp, (e) => e.amount))} (${exp.length} kalem)` : '', sf ? `🦺 İSG skoru: %${sf.score}` : '',
       al.length ? '\n⚠️ Dikkat:\n' + al.map((a) => `• ${a.title}`).join('\n') : '', `\n— ${SS.cfg.user} · E-Sefim`].filter((x) => x !== '').join('\n');
   }
   SS.actions['dash.share'] = () => ui.share(dailyText());
   SS.actions['dash.hideGuide'] = () => { SS.cfg.guideHidden = true; SS.store.save(); ui.rerender(); };
+
+  /* Para bölümünü görmeyen görevlerin özet rakamları: kendi bölümünden ilk üçü */
+  function fieldKpis(crit) {
+    const t = U.today(), k = (coll, page, label, value, icon, sub, tone) => SS.can.read(coll) && SS.can.page(page) && ui.kpi({ label, value: value(), fmt: 'num', icon, tone, sub, href: '#/' + page });
+    const lead = C.leadStats(), unit = C.unitStats(), bad = () => C.certList().filter((c) => C.certStatus(c) === 'bad').length;
+    return [
+      k('materials', 'stock', 'Kritik stok', () => crit.length, 'box', 'malzeme', crit.length ? 'bad' : 'ok'),
+      k('tasks', 'projects', 'Açık iş kalemi', () => SS.D.tasks.filter((x) => x.progress < 100 && (C.active() === 'all' || x.projectId === C.active())).length, 'clipboard', 'tamamlanmayan', 'brand'),
+      k('punch', 'safety', 'Açık eksik / kusur', () => C.scope('punch').filter((x) => x.status !== 'Çözüldü').length, 'flag', 'çözülmeyen', 'warn'),
+      k('hakedis', 'hakedis', 'Taslak hakediş', () => C.scope('hakedis').filter((x) => x.status === 'Taslak').length, 'clipboard', 'onay bekliyor', 'warn'),
+      k('units', 'sales', 'Müsait daire', () => unit.free, 'tag', 'satışa açık', 'ok'),
+      k('leads', 'crm', 'Takipteki aday', () => lead.open, 'phone', 'müşteri', 'brand'),
+      k('tickets', 'crm', 'Açık servis talebi', () => C.scopeG('tickets').filter((x) => x.status !== 'Çözüldü').length, 'wrench', 'çözülmeyen', 'warn'),
+      k('orders', 'orders', 'Bekleyen sipariş', () => C.scope('orders').filter((x) => !['Teslim', 'İptal'].includes(x.status)).length, 'cart', 'teslim alınmadı', 'info'),
+      k('concrete', 'concrete', 'Beton dökümü', () => C.scope('concrete').length, 'cube', 'kayıt', 'info'),
+      k('machines', 'machines', 'Makine', () => C.scope('machines').length, 'truck', 'kayıtlı', 'brand'),
+      k('custody', 'assets', 'Zimmetteki demirbaş', () => C.custodyOpen().length, 'tool', 'iade bekliyor', 'info'),
+      k('visits', 'gate', 'İçerideki ziyaretçi', () => C.visitInside().length, 'gate', 'çıkışı işlenmemiş', 'brand'),
+      k('letters', 'letters', 'Evrak', () => SS.D.letters.length, 'mail', 'kayıt', 'info'),
+      k('certs', 'docs', 'Süresi dolan belge', bad, 'badge', 'yenilenmeli', 'warn'),
+      k('workers', 'workforce', 'Personel', () => C.workers().length, 'users', 'aktif', 'brand'),
+      SS.can.read('todos') && ui.kpi({ label: 'Açık görev', value: SS.D.todos.filter(C.todoOpen).length, fmt: 'num', icon: 'check', tone: 'info', sub: 'yapılacak', href: '#/todos' }),
+    ].filter(Boolean).slice(0, 3).join('');
+  }
 
   SS.views.dashboard = {
     title: 'Ana Sayfa',
@@ -167,10 +192,8 @@
         ${on('kpi') ? `<div class="grid g-4 kpis">
           ${SS.can.read('expenses') ? `${ui.kpi({ label: 'Bu ay gider', value: mtd, fmt: 'compact', icon: 'receipt', tone: 'brand', sub: prev ? `${mtd >= prev ? '↑' : '↓'} geçen ay ${U.compact(prev)}` : 'ay başından beri', href: '#/expenses' })}
           ${ui.kpi({ label: 'Ödenecek borç', value: t.payable + t.hakBorc, fmt: 'compact', icon: 'wallet', tone: od.length ? 'bad' : 'warn', sub: od.length ? `${od.length} ödeme gecikmiş` : 'vadeli ödemeler', href: '#/expenses' })}
-          ${ui.kpi({ label: 'Tahsil edilecek', value: t.receivable, fmt: 'compact', icon: 'trend', tone: 'ok', sub: t.us.overdueN ? `${t.us.overdueN} taksit gecikmiş` : 'satış + hakediş alacağı', href: '#/sales' })}` : `${ui.kpi({ label: 'Kritik stok', value: crit.length, fmt: 'num', icon: 'box', tone: crit.length ? 'bad' : 'ok', sub: 'malzeme', href: '#/stock' })}
-          ${ui.kpi({ label: 'Açık iş kalemi', value: SS.D.tasks.filter((x) => x.progress < 100 && (C.active() === 'all' || x.projectId === C.active())).length, fmt: 'num', icon: 'clipboard', tone: 'brand', sub: 'tamamlanmayan', href: '#/projects' })}
-          ${ui.kpi({ label: 'Açık eksik / kusur', value: C.scope('punch').filter((x) => x.status !== 'Çözüldü').length, fmt: 'num', icon: 'flag', tone: 'warn', sub: 'çözülmeyen', href: '#/safety' })}`}
-          ${ui.kpi({ label: 'Bugün sahada', value: pr.heads, fmt: 'num', icon: 'hardhat', tone: 'info', sub: `${pr.marked}/${pr.total} puantaj girildi`, href: '#/workforce' })}
+          ${ui.kpi({ label: 'Tahsil edilecek', value: t.receivable, fmt: 'compact', icon: 'trend', tone: 'ok', sub: t.us.overdueN ? `${t.us.overdueN} taksit gecikmiş` : 'satış + hakediş alacağı', href: '#/sales' })}` : fieldKpis(crit)}
+          ${SS.can.read('attendance') ? ui.kpi({ label: 'Bugün sahada', value: pr.heads, fmt: 'num', icon: 'hardhat', tone: 'info', sub: `${pr.marked}/${pr.total} puantaj girildi`, href: '#/workforce' }) : ''}
         </div>` : ''}
         ${row('g-21', [['program', programCard], ['alerts', () => alertsCard(alerts)]])}${row('g-21', [['cash', cashCard], ['pulse', pulseCard]])}
         ${row('g-3', [['expense', expenseCard], ['sales', salesCard], ['ai', aiCard]])}${row('g-2', [['projects', projectsCard], ['today', todayCard]])}</div>`;

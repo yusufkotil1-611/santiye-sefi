@@ -123,7 +123,7 @@
   };
 
   function review({ v: x, photo, file }, count, next) {
-    const stk = SS.can.write('movements'); if (x.kind === 'irsaliye' && !stk) { ui.toast('İrsaliyeyi stoğa şantiye şefi ya da yönetici işler', 'info'); if (next) next(); return; }
+    const stk = SS.can.write('movements'); if (x.kind === 'irsaliye' && !stk) { ui.toast('İrsaliyeyi stoğa depo sorumlusu, şantiye şefi ya da yönetici işler', 'info'); if (next) next(); return; }
     const isF = x.kind !== 'irsaliye', has = stk && !!(x.lines && x.lines.length), known = C.firmByVkn(x.vkn) || (x.seller ? SS.D.firms.find((f) => !f.taxNo && U.norm(f.name) === U.norm(x.seller)) : null), last = known && C.firmLast(known.id);
     const waybills = isF ? x.waybills || [] : [x.no], inDone = waybills.length && SS.D.movements.some((m) => m.type === 'giris' && m.waybill && waybills.includes(m.waybill)), warns = isF ? C.invWarn(x) : [];
     if (inDone) warns.push(['info', isF ? 'Bu faturanın irsaliyesi daha önce stoğa girilmiş. Aynı malzeme ikinci kez eklenmesin diye stok girişi kapalı geldi.' : 'Bu irsaliyenin stok girişi zaten yapılmış.']);

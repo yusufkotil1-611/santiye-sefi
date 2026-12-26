@@ -21,10 +21,36 @@
   const both = ['firms', 'orders', 'workers', 'appts', 'todos', 'reports', 'letters'];
   const FIELD = ['projects', 'tasks', 'attendance', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'concrete', 'meetings', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks'];
   const MONEY = ['expenses', 'contracts', 'hakedis', 'customers', 'units', 'advances', 'payrolls', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'extras', 'firmDocs'];
-  const SCOPE = {
-    chief: { write: new Set([...both, ...FIELD]), read: new Set([...both, ...FIELD, 'settings']) },
-    accountant: { write: new Set([...both, ...MONEY]), read: new Set([...both, ...MONEY, 'projects', 'tasks', 'attendance', 'leaves', 'materials', 'movements', 'settings']) },
+  /* GÖREV TABLOSU — tek kaynak. w: yazar (ve görür) · r: yalnızca görür · p: menüde gördüğü sayfalar · b: telefonda alt menü.
+     Yeni görev eklerken: buraya satır + SQL göçü (üyelik denetimi, plans.allowed_roles, readers/writers) + portal.js ve billing.js adı. */
+  const BASE_W = ['todos', 'appts', 'reports'], BASE_R = ['projects', 'settings'], BASE_P = ['dashboard', 'calendar', 'todos', 'ai', 'reports', 'guide', 'settings', 'account'];
+  const L = (t) => t.split(' ').filter(Boolean);
+  const role = (g, t, h, w, r, p, b) => ({ g, t, h, w: [...new Set([...BASE_W, ...L(w)])], r: [...BASE_R, ...L(r)], p: [...BASE_P, ...L(p)], b: L(b) });
+  const ALL_P = 'projects expenses cash hakedis contracts extras sales crm quotes stock orders concrete diary machines assets gate workforce docs safety hse forms letters dwg';
+  const ROLES = {
+    owner: { g: 'Yönetim', t: 'Sahip', h: 'Her şeyi yönetir' },
+    admin: { g: 'Yönetim', t: 'Yönetici', h: 'Her şeyi yönetir, ekip ekler' },
+    pm: role('Yönetim', 'Proje Müdürü', 'Bütün bölümleri yönetir; ekip, davet ve lisansa karışamaz', [...both, ...FIELD, ...MONEY].join(' '), '', ALL_P, 'dashboard expenses workforce stock'),
+    chief: role('Saha', 'Şantiye Şefi', 'Saha: puantaj, stok, defter, beton, İSG, makine. Parasal bölümleri görmez', [...both, ...FIELD].join(' '), '', 'projects stock orders concrete diary machines assets gate workforce docs safety hse forms letters dwg', 'dashboard workforce stock diary'),
+    engineer: role('Saha', 'Saha Mühendisi', 'İş kalemleri, defter, beton, kalite, çizim, stok ve sipariş', 'projects tasks diary concrete safety punch drawings meetings materials movements orders firms', 'workers attendance', 'projects stock orders concrete diary workforce safety forms dwg', 'dashboard diary concrete stock'),
+    foreman: role('Saha', 'Formen', 'Puantaj, defter, iş kalemleri ve eksik takibi. Stok ve betonu yalnızca görür', 'attendance diary tasks punch', 'workers firms materials movements concrete safety drawings', 'projects workforce diary safety stock concrete forms dwg', 'dashboard workforce diary safety'),
+    quality: role('Saha', 'Kalite Kontrol', 'Beton numuneleri, eksik ve kusur takibi, çizimler', 'concrete punch', 'firms safety drawings', 'concrete safety forms dwg', 'dashboard concrete safety todos'),
+    hse: role('Saha', 'İSG Uzmanı', 'İSG kontrolü, risk, kaza, eğitim ve personel belgeleri', 'safety punch risks incidents talks certs', 'workers attendance leaves', 'safety hse docs forms', 'dashboard safety hse docs'),
+    timekeeper: role('Saha', 'Puantör', 'Personel, günlük puantaj, izin ve belgeler. Ücretleri görmez', 'workers attendance leaves certs', '', 'workforce docs forms', 'dashboard workforce docs todos'),
+    storekeeper: role('Saha', 'Depo Sorumlusu', 'Stok giriş çıkışı, sipariş, demirbaş ve zimmet', 'materials movements orders assets custody firms', 'workers', 'stock orders assets forms', 'dashboard stock orders assets'),
+    machinery: role('Saha', 'Makine Sorumlusu', 'Makine çalışma, yakıt ve bakım kayıtları, demirbaş ve zimmet', 'machines machineLogs assets custody', 'workers firms', 'machines assets', 'dashboard machines assets todos'),
+    guard: role('Saha', 'Güvenlik', 'Kapı giriş çıkışı ve ziyaretçiler', 'visits', 'workers attendance', 'gate', 'dashboard gate calendar todos'),
+    accountant: role('Ofis', 'Muhasebe', 'Para: harcama, kasa, hakediş, satış, maaş. Saha bölümlerini görmez', [...both, ...MONEY].join(' '), 'tasks attendance leaves materials movements', 'expenses cash hakedis contracts extras sales crm quotes orders workforce docs letters', 'dashboard expenses cash hakedis'),
+    technical: role('Ofis', 'Teknik Ofis', 'Hakediş, sözleşme, ek iş, teklif, iş kalemleri ve çizim. Harcama ve kasayı görmez', 'projects tasks hakedis contracts extras quotes bids drawings orders firms letters meetings', 'materials movements', 'projects hakedis contracts extras quotes orders letters forms dwg', 'dashboard hakedis contracts projects'),
+    buyer: role('Ofis', 'Satın Alma', 'Sipariş, fiyat karşılaştırma ve tedarikçiler. Stoğu yalnızca görür', 'orders bids firms', 'materials movements', 'orders quotes stock', 'dashboard orders quotes stock'),
+    sales: role('Ofis', 'Satış & Müşteri', 'Daire satışı, müşteri, servis ve teklifler', 'customers units leads tickets quotes', 'firms', 'sales crm quotes', 'dashboard sales crm calendar'),
+    hr: role('Ofis', 'İnsan Kaynakları', 'Personel, ücret, puantaj, avans, izin ve belgeler. Maaşı muhasebe öder', 'workers attendance leaves certs advances', 'payrolls', 'workforce docs forms', 'dashboard workforce docs calendar'),
+    secretary: role('Ofis', 'İdari İşler', 'Evrak, randevu, toplantı ve ziyaretçi kayıtları', 'letters meetings visits firms', 'workers attendance', 'letters gate forms', 'dashboard calendar letters gate'),
+    viewer: { g: 'Yalnızca görür', t: 'İzleyici', h: 'Her şeyi görür, hiçbir şeyi değiştiremez. Kişi sınırına sayılmaz' },
+    inspector: { g: 'Yalnızca görür', t: 'Yapı Denetim', h: 'Yalnızca defter, beton, İSG ve çizimleri görür, hiçbir şeyi değiştiremez', w: [], r: [...BASE_R, ...L('tasks concrete diary safety punch drawings')], p: L('dashboard projects concrete diary safety dwg guide settings account'), b: L('dashboard diary concrete projects') },
   };
+  /* Firma sahibi, yönetici ve izleyici bölümlere bağlı değildir; ötekiler yalnızca kendi bölümünü görür */
+  const SCOPE = Object.fromEntries(Object.entries(ROLES).filter(([, x]) => x.w).map(([k, x]) => [k, { write: new Set(x.w), read: new Set([...x.w, ...x.r]) }]));
   /* Firmaya ait (paylaşılan) ayarlar; geri kalanı (tema, hitap adı, etkin şantiye…) cihazda kalır */
   const SHARED_DEFAULTS = { company: '', fuelPrice: 44.5, overtime: 1.5, city: '' };
 
@@ -549,6 +575,6 @@
     _safePending() { try { return this.pendingCount(); } catch (e) { return 0; } }
   }
 
-  SS.syncCore = { COLLS, SHARED_DEFAULTS, canon, eq, merge3, applyDelta, toRecords, normalize, canWrite, canRead, SCOPE, LocalIndex, Engine, isOffline };
+  SS.syncCore = { COLLS, SHARED_DEFAULTS, canon, eq, merge3, applyDelta, toRecords, normalize, canWrite, canRead, ROLES, SCOPE, LocalIndex, Engine, isOffline };
   if (typeof module !== 'undefined' && module.exports) module.exports = SS.syncCore;
 })(typeof window !== 'undefined' ? window : globalThis);

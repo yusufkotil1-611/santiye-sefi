@@ -219,6 +219,7 @@
   };
   /* Taşeron hakedişlerinden kestiğimiz KDV tevkifatı + stopaj, ay ay; gider olarak işlenen düşülür */
   C.withheld = () => {
+    if (!SS.can.read('expenses')) return [];   // ödenip ödenmediği harcamalardan anlaşılır
     const by = {};
     C.scope('hakedis').forEach((h) => { const c = SS.D.contracts.find((x) => x.id === h.contractId); if (h.status === 'Taslak' || !c || c.dir === 'gelir' || !((h.tevk || 0) + (h.stopaj || 0) > 0)) return; const k = h.projectId + '|' + U.monthKey(h.date), x = (by[k] = by[k] || { projectId: h.projectId, month: U.monthKey(h.date), tevk: 0, stopaj: 0, n: 0 }); x.tevk += h.tevk || 0; x.stopaj += h.stopaj || 0; x.n++; });
     return Object.values(by).map((x) => { const done = U.sum(SS.D.expenses.filter((e) => e.source === 'kesinti' && e.taxMonth === x.month && e.projectId === x.projectId), (e) => e.amount), sum = U.round2(x.tevk + x.stopaj); return Object.assign(x, { tevk: U.round2(x.tevk), stopaj: U.round2(x.stopaj), sum, done, left: Math.max(0, U.round2(sum - done)) }); }).sort((a, b) => a.month.localeCompare(b.month));

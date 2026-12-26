@@ -8,8 +8,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const cfg = window.SS_CONFIG || {};
 
-  const ROLE = { owner: 'Sahip', admin: 'Yönetici', chief: 'Şantiye Şefi', accountant: 'Muhasebe', viewer: 'İzleyici' };
-  const ROLE_HINT = { admin: 'Her şeyi yönetir, ekip ekler', chief: 'Saha: puantaj, stok, defter, beton, İSG, makine. Parasal bölümleri görmez', accountant: 'Para: harcama, kasa, hakediş, satış, maaş. Saha bölümlerini görmez', viewer: 'Her şeyi görür, hiçbir şeyi değiştiremez. Kişi sınırına sayılmaz' };
+  const ROLES = SS.syncCore.ROLES, ROLE = Object.fromEntries(Object.entries(ROLES).map(([k, x]) => [k, x.t]));
+  /* Görevler gruplarıyla: [[grup, [anahtar…]]…] */
+  const byGroup = (keys) => { const m = new Map(); Object.keys(ROLES).filter((k) => keys.includes(k)).forEach((k) => { const g = ROLES[k].g; m.set(g, (m.get(g) || []).concat(k)); }); return [...m]; };
   const COLL = { projects: 'Şantiye', tasks: 'Görev', firms: 'Firma', expenses: 'Harcama', contracts: 'Sözleşme', hakedis: 'Hakediş', customers: 'Müşteri', units: 'Daire', workers: 'Personel', advances: 'Avans', payrolls: 'Bordro', materials: 'Malzeme', movements: 'Stok hareketi', drawings: 'Çizim', diary: 'Defter kaydı', safety: 'İSG kaydı', punch: 'Eksik/kusur', machines: 'Makine', machineLogs: 'Makine kaydı', reports: 'Rapor', concrete: 'Beton kaydı', orders: 'Satın alma', todos: 'Görev', meetings: 'Toplantı', appts: 'Randevu', leads: 'Aday müşteri', tickets: 'Servis talebi', quotes: 'Teklif', bids: 'Teklif karşılaştırma', cash: 'Kasa hareketi', cheques: 'Çek/senet', recurring: 'Sabit gider', visits: 'Kapı kaydı', certs: 'Personel belgesi', leaves: 'İzin', assets: 'Demirbaş', custody: 'Zimmet', risks: 'Risk kaydı', incidents: 'Olay kaydı', talks: 'İşbaşı konuşması', letters: 'Evrak', extras: 'Ek iş', firmDocs: 'Taşeron evrakı', attendance: 'Puantaj', settings: 'Firma ayarları' };
 
   SS.css(`
@@ -421,7 +422,7 @@
     const head = `<div class="row between wrap"><h3>Ekip</h3>${mgr ? `<button class="btn primary sm" data-action="acct.invite">${I('plus')}Kişi davet et</button>` : ''}</div>`;
     const rows = D.team.map((m) => {
       const self = m.user_id === me, canEdit = mgr && !self && m.role !== 'owner' && !(i.role === 'admin' && m.role === 'admin');
-      const roleCell = canEdit ? `<select class="input sm" data-acct-role="${esc(m.user_id)}" aria-label="Rol">${roles.filter((r) => i.role === 'owner' || r !== 'admin' || m.role === 'admin').map((r) => `<option value="${r}" ${r === m.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select>` : `<span class="badge muted">${esc(ROLE[m.role] || m.role)}</span>`;
+      const roleCell = canEdit ? `<select class="input sm" data-acct-role="${esc(m.user_id)}" aria-label="Rol">${byGroup(roles.filter((r) => i.role === 'owner' || r !== 'admin' || m.role === 'admin')).map(([g, l]) => `<optgroup label="${g}">${l.map((r) => `<option value="${r}" ${r === m.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</optgroup>`).join('')}</select>` : `<span class="badge muted">${esc(ROLE[m.role] || m.role)}</span>`;
       return `<tr><td><b>${esc(m.display_name || m.email.split('@')[0])}</b>${self ? ' <span class="badge brand">Siz</span>' : ''}<br><small class="muted">${esc(m.email)}</small></td><td>${roleCell}</td><td>${m.active_devices}</td>
         <td style="text-align:right">${canEdit ? `<button class="btn ghost sm" data-action="acct.remove" data-uid="${esc(m.user_id)}" data-name="${esc(m.display_name || m.email)}">${I('trash')}</button>` : ''}</td></tr>`;
     }).join('');
@@ -468,10 +469,10 @@
     });
   }
   A_['acct.invite'] = () => {
-    const allowed = D.info.plan.allowed_roles || [], roles = ['chief', 'accountant', 'viewer', 'admin'].filter((r) => allowed.includes(r) && (r !== 'admin' || D.info.role === 'owner'));
+    const allowed = D.info.plan.allowed_roles || [], groups = byGroup(allowed.filter((r) => r !== 'owner' && (r !== 'admin' || D.info.role === 'owner')));
     ui.sheet({
       title: 'Kişi davet et', cls: 'small', noFocus: true,
-      body: `<p class="confirm-p">Ekibinizde görevi ne olacak?</p><div class="wl-list" style="margin-top:12px">${roles.map((r) => `<button class="wl-item" data-inv="${r}"><span><b>${ROLE[r]}</b><small>${ROLE_HINT[r]}</small></span></button>`).join('')}</div>`,
+      body: `<p class="confirm-p">Ekibinizde görevi ne olacak?</p>${groups.map(([g, l]) => `<div class="section-t" style="margin:16px 0 8px">${g}</div><div class="wl-list">${l.map((r) => `<button class="wl-item" data-inv="${r}"><span><b>${ROLE[r]}</b><small>${ROLES[r].h}</small></span></button>`).join('')}</div>`).join('')}`,
       mount(el, api) {
         const all = [...el.querySelectorAll('[data-inv]')];
         all.forEach((b) => (b.onclick = async () => {

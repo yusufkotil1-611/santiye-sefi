@@ -64,12 +64,13 @@
     const p = pid || (C.active() !== 'all' ? C.active() : ((SS.D.projects.find((x) => x.status === 'active') || SS.D.projects[0] || {}).id || '')), dr = SS.D.diary.find((d) => d.date === date && d.projectId === p);
     const ws = SS.D.workers.filter((w) => w.projectId === p && w.active !== false), day = SS.D.attendance[date] || {}, mats = SS.D.movements.filter((m) => m.projectId === p && m.date === date), exp = SS.D.expenses.filter((e) => e.projectId === p && e.date === date), sf = SS.D.safety.find((s) => s.projectId === p && s.date === date);
     const present = ws.filter((w) => ['T', 'Y', 'FM'].includes(day[w.id]));
+    const see = SS.can.read;
     return { title: 'Günlük Şantiye Raporu', project: ui.projectName(p), meta: [['Tarih', `${U.fmtDate(date)} ${U.dayName(date)}`], ['Hazırlayan', SS.cfg.user]],
-      sections: [{ heading: 'Genel durum', kpis: [['Hava', dr ? `${dr.weather} ${dr.temp ?? ''}°C` : '—'], ['Sahadaki kişi', String(U.sum(present, (w) => w.headcount || 1))], ['İş durması', dr && dr.stopped ? `${dr.stopHours} saat` : 'Yok'], ['İSG skoru', sf ? '%' + sf.score : '—']] },
+      sections: [{ heading: 'Genel durum', kpis: [['Hava', dr ? `${dr.weather} ${dr.temp ?? ''}°C` : '—'], ...(see('attendance') ? [['Sahadaki kişi', String(U.sum(present, (w) => w.headcount || 1))]] : []), ['İş durması', dr && dr.stopped ? `${dr.stopHours} saat` : 'Yok'], ['İSG skoru', sf ? '%' + sf.score : '—']] },
         { heading: 'Yapılan işler', cols: [T('Özet')], rows: [[dr ? dr.work : 'Bu tarih için defter kaydı bulunmuyor.']], note: dr && dr.stopped ? 'İş durma nedeni: ' + dr.stopReason : '' },
-        { heading: 'Puantaj', cols: [T('Personel'), T('Görev'), T('Durum')], rows: ws.filter((w) => day[w.id]).map((w) => [w.name, w.role, SS.C.att[day[w.id]].label]) },
-        { heading: 'Malzeme hareketleri', cols: [T('Tür'), T('Malzeme'), N('Miktar'), T('Detay')], rows: mats.map((m) => { const x = SS.D.materials.find((y) => y.id === m.materialId) || {}; return [m.type === 'giris' ? 'Giriş' : 'Çıkış', x.name, m.qty, m.type === 'giris' ? `İrsaliye ${m.waybill || '—'} · ${firm(m.firmId)}` : 'Alan: ' + (m.area || '—')]; }) },
-        { heading: 'Harcamalar', cols: [T('Açıklama'), T('Kategori'), M('Tutar')], rows: exp.map((e) => [e.desc, e.category, e.amount]), totals: ['Toplam', '', U.sum(exp, (e) => e.amount)] }] };
+        see('attendance') && { heading: 'Puantaj', cols: [T('Personel'), T('Görev'), T('Durum')], rows: ws.filter((w) => day[w.id]).map((w) => [w.name, w.role, SS.C.att[day[w.id]].label]) },
+        see('movements') && { heading: 'Malzeme hareketleri', cols: [T('Tür'), T('Malzeme'), N('Miktar'), T('Detay')], rows: mats.map((m) => { const x = SS.D.materials.find((y) => y.id === m.materialId) || {}; return [m.type === 'giris' ? 'Giriş' : 'Çıkış', x.name, m.qty, m.type === 'giris' ? `İrsaliye ${m.waybill || '—'} · ${firm(m.firmId)}` : 'Alan: ' + (m.area || '—')]; }) },
+        see('expenses') && { heading: 'Harcamalar', cols: [T('Açıklama'), T('Kategori'), M('Tutar')], rows: exp.map((e) => [e.desc, e.category, e.amount]), totals: ['Toplam', '', U.sum(exp, (e) => e.amount)] }].filter(Boolean) };
   };
   R.firmStatement = (fid) => {
     const f = C.firm(fid), my = SS.D.expenses.filter((e) => e.firmId === fid).sort((a, b) => a.date.localeCompare(b.date)), tot = U.sum(my, (e) => e.amount), paid = U.sum(my.filter((e) => e.status === 'Ödendi'), (e) => e.amount);
@@ -131,8 +132,9 @@
     { k: 'assets', t: 'Demirbaş Listesi', d: 'Aletler, değerleri ve kimde oldukları', i: 'tool' },
     { k: 'letters', t: 'Evrak Defteri', d: 'Gelen ve giden yazılar', i: 'mail' },
   ];
-  const NEED = { daily: 'diary', payroll: 'payrolls', expenses: 'expenses', stock: 'diary', hakedis: 'hakedis', sales: 'units', contracts: 'contracts', machines: 'machines', cashplan: 'cash', cash: 'cash', cheques: 'cheques', quotes: 'quotes', leads: 'leads', tickets: 'tickets', certs: 'certs', leaves: 'certs', risks: 'risks', incidents: 'incidents', visits: 'visits', assets: 'assets' };
-  const cards = () => CARDS.filter((c) => !NEED[c.k] || SS.can.read(NEED[c.k])), pick = (s) => { const l = cards(); if (!l.some((c) => c.k === s.type)) s.type = l[0].k; return s; };
+  const NEED = { daily: 'diary', payroll: 'payrolls', expenses: 'expenses', stock: 'movements', hakedis: 'hakedis', sales: 'units', contracts: 'contracts', machines: 'machines', cashplan: 'cash', cash: 'cash', cheques: 'cheques', quotes: 'quotes', leads: 'leads', tickets: 'tickets', certs: 'certs', leaves: 'leaves', risks: 'risks', incidents: 'incidents', visits: 'visits', assets: 'assets', appts: 'appts', letters: 'letters' };
+  const PAGE = { payroll: 'workforce', stock: 'stock', certs: 'docs', leaves: 'docs' };
+  const cards = () => CARDS.filter((c) => SS.can.read(NEED[c.k]) && (!PAGE[c.k] || SS.can.page(PAGE[c.k]))), pick = (s) => { const l = cards(); if (!l.some((c) => c.k === s.type)) s.type = l[0].k; return s; };
   function previewBody() {
     const s = pick(ui.vs('reports', { type: 'daily', date: U.today() })), def = R.build(s.type), card = CARDS.find((c) => c.k === s.type);
     return `<div class="card pad stack"><div class="row between wrap"><div><h3>${esc(def.title)}</h3><p class="sub">Önizleme · ${esc(def.project)}</p></div><div class="row wrap">

@@ -77,7 +77,7 @@
     ['Aktif şantiye', (t) => (L(t).activeProjects == null ? 'Sınırsız' : L(t).activeProjects)],
     ['Depolama (fotoğraf, belge)', (t) => L(t).storageGb + ' GB'],
     ['Ücretsiz izleyici', (t) => (L(t).freeViewers || '—')],
-    ['Roller ve yetkiler', (t) => (t.id === 'starter' ? 'Sahip + Şantiye Şefi' : 'Tüm roller')],
+    ['Roller ve yetkiler', (t) => (t.id === 'starter' ? 'Sahip + Şantiye Şefi' : '20 görevin hepsi')],
     ['Terminal sayısı', (t) => { const o = terminalOptions(t.id); return o[0] === o[o.length - 1] ? o[0] : o[0] + ' – ' + o[o.length - 1]; }],
     ['1 terminal başına aylık fiyat (en düşük)', (t) => { const o = terminalOptions(t.id); return num(Math.round(PRICES[t.id][o[o.length - 1]] / o[o.length - 1])) + ' ₺'; }],
     ['Şantiye AI asistanı (tüm paketlerde aynı)', () => '✓'],

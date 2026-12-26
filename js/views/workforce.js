@@ -26,7 +26,7 @@
   `);
 
   const S = () => ui.vs('workforce', { tab: 'day', date: U.today(), month: U.monthKey(U.today()), q: '', role: '', mview: 'sum' });
-  const dow = (d) => U.dayName(d), pays = () => SS.can.read('payrolls'), marks = () => SS.can.write('attendance') || SS.can.role() === 'viewer';   // ücret: şef görmez · günlük puantaj: muhasebe görmez
+  const dow = (d) => U.dayName(d), pays = () => SS.can.read('payrolls'), edits = () => SS.can.write('attendance'), marks = () => edits() || SS.can.role() === 'viewer' || !pays();   // ücreti yalnızca bordroyu görenler · günlük puantaj: muhasebe görmez, bazı görevler yalnızca bakar
 
   /* ---------------- günlük puantaj ---------------- */
   function dayBody() {
@@ -42,7 +42,7 @@
       <div class="bar" style="margin:0 18px 8px"><i class="${marked === all.length ? 'ok' : 'brand'}" style="width:${all.length ? (marked / all.length) * 100 : 0}%"></i></div>
       ${groups.length ? groups.map(([r, list]) => `<div class="wgroup"><div class="wgroup-h"><span>${r} (${list.length})</span><span>${pays() ? U.money(U.sum(list, (w) => w.wage * C.attMult(day[w.id]))) : ''}</span></div>
         ${list.map((w) => `<div class="wrow"><div class="wi">${ui.avatar(w.name, w.name.length)}<div><b>${esc(w.name)}</b><small>${w.role === 'Taşeron Ekibi' ? `${w.headcount} kişilik ekip · ` : ''}${[pays() && `${U.money(w.wage)}/gün`, w.note && esc(w.note)].filter(Boolean).join(' · ')}</small></div></div>
-          <div class="att">${SS.C.attOrder.map((c) => `<button class="ab ab-${c} ${day[w.id] === c ? 'on' : ''}" data-action="att.set" data-w="${w.id}" data-code="${c}" aria-pressed="${day[w.id] === c}" aria-label="${esc(w.name)} ${ATT[c].label}">${ATT[c].short}<span>${ATT[c].label.replace(' Gün', '').replace('Fazla Mesai', 'F.Mesai')}</span></button>`).join('')}</div></div>`).join('')}</div>`).join('') : ui.empty('users', 'Personel bulunamadı', 'Personel listesine çalışan ekleyin.', `<button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>`)}</div>`;
+          <div class="att">${!edits() ? ui.badge(day[w.id] ? ATT[day[w.id]].label : 'İşaretlenmedi', day[w.id] ? 'info' : 'muted') : SS.C.attOrder.map((c) => `<button class="ab ab-${c} ${day[w.id] === c ? 'on' : ''}" data-action="att.set" data-w="${w.id}" data-code="${c}" aria-pressed="${day[w.id] === c}" aria-label="${esc(w.name)} ${ATT[c].label}">${ATT[c].short}<span>${ATT[c].label.replace(' Gün', '').replace('Fazla Mesai', 'F.Mesai')}</span></button>`).join('')}</div></div>`).join('')}</div>`).join('') : ui.empty('users', 'Personel bulunamadı', 'Personel listesine çalışan ekleyin.', `<button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>`)}</div>`;
   }
   function dayView() {
     const s = S(), isToday = s.date === U.today();

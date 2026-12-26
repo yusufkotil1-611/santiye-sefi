@@ -92,8 +92,9 @@
     title: 'İSG & Kalite',
     render() {
       const s = S(), open = C.scope('punch').filter((p) => p.status !== 'Çözüldü').length;
+      const edit = SS.can.write('safety'); if (!edit && s.tab === 'check') s.tab = 'punch';
       const head = ui.head({ title: 'İSG & Kalite Kontrol', sub: 'Günlük saha güvenlik listesi · eksik / kusurlu imalat takibi', actions: `<button class="btn primary" data-action="punch.new">${I('plus')}Eksik / Kusur Ekle</button>` });
-      const tabs = ui.tabs('safety', 'tab', [['check', 'Günlük Kontrol'], ['punch', 'Eksik / Kusur Takibi', open || null], ['hist', 'Kontrol Geçmişi']], s.tab);
+      const tabs = ui.tabs('safety', 'tab', [...(edit ? [['check', 'Günlük Kontrol']] : []), ['punch', 'Eksik / Kusur Takibi', open || null], ['hist', 'Kontrol Geçmişi']], s.tab);
       if (s.tab === 'punch') return `<div class="page">${head}${tabs}${ui.toolbar({ view: 'safety', ph: 'Kart, konum veya sorumlu ara…', upd: 'punch-body', filters: [{ k: 'ptype', label: 'Tür', opts: [['', 'Tümü'], ...SS.C.punchTypes] }, { k: 'ppri', label: 'Öncelik', opts: [['', 'Tümü'], ...SS.C.priorities] }] }).replace('data-vs="safety.q"', 'data-vs="safety.pq"').replace(/value="[^"]*"/, `value="${esc(s.pq || '')}"`)}${ui.region('punch-body', kanBody)}</div>`;
       if (s.tab === 'hist') return `<div class="page">${head}${tabs}${ui.region('safety-hist', histBody)}</div>`;
       return `<div class="page">${head}${tabs}${ui.region('safety-check', checkBody)}</div>`;
