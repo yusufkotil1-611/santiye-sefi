@@ -341,7 +341,7 @@
         ${row('Aktif şantiye', P.used, P.limit, P.limit ? `${P.used} / ${P.limit}` : `${P.used} · sınırsız`)}
         ${row('Depolama (foto, belge)', Number(S.used_bytes), Number(S.limit_bytes), `${mb(S.used_bytes)} / ${mb(S.limit_bytes)}`)}
       </div>${note}
-      <p class="wl-fine">Paket değiştirme ve ödeme işlemleri web sitemizden yapılır.</p></div>`;
+      <p class="wl-fine">Paket değiştirme ve ödeme işlemleri <a href="https://e-sefim.shop/satis/fiyatlar.html">web sitemizden</a> yapılır.</p></div>`;
   }
 
   function syncCard() {

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fiyatlar — E-Sefim</title>
+  <meta name="description" content="E-Sefim paketleri ve fiyatları: Başlangıç, Profesyonel, Kurumsal. Terminal sayısına göre fiyatlandırma, yıllık ödemede 2 ay hediye.">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header id="siteHeader"></header>
+
+<section class="block" style="padding-bottom:24px"><div class="wrap">
+  <div class="sec-h" style="margin-bottom:24px"><h1 style="font-size:clamp(30px,4.6vw,44px)">Ekibinize göre fiyatlandırma</h1>
+    <p>Her kullanıcı bir <b>terminal</b>dir. Terminal sayısı arttıkça kişi başı fiyat düşer. Tüm fiyatlar <b>KDV hariç</b> gösterilir.</p></div>
+  <div class="pbar">
+    <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">ÖDEME DÖNEMİ</div><div class="seg" id="period"><button data-v="monthly" class="on">Aylık</button><button data-v="yearly">Yıllık <span class="save">2 ay hediye</span></button></div></div>
+    <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">TERMİNAL (KULLANICI) SAYISI</div><div class="seg" id="terms"></div></div>
+  </div>
+  <div class="plans" id="plans"></div>
+  <p class="note" id="note"></p>
+</div></section>
+
+<section class="block alt"><div class="wrap">
+  <div class="sec-h"><h2>Paketleri karşılaştırın</h2></div>
+  <div class="tbl-wrap card" style="padding:8px"><table class="tbl" id="cmp"></table></div>
+  <p class="note"><span class="soon">Yakında</span> etiketli özellikler henüz yayında değildir; hazır olduklarında ilgili paketlere ek ücret olmadan eklenir. Bugün satın aldığınız paketin geri kalan tüm özellikleri kullanıma hazırdır.</p>
+</div></section>
+
+<section class="block"><div class="wrap" style="max-width:780px">
+  <div class="sec-h"><h2>Fiyatlandırma hakkında</h2></div>
+  <details><summary>Yıllık ödeme nasıl hesaplanıyor?</summary><p>Yıllık ödemede 12 ay yerine 10 ay ödersiniz (2 ay hediye). Tutar tek seferde tahsil edilir ve her yıl yenilenir.</p></details>
+  <details><summary>İzleyici nedir?</summary><p>Yalnızca görüntüleyen kullanıcıdır (örneğin patron veya yapı denetim). Terminal sayılmaz; Profesyonel pakette 2, Kurumsal pakette 5 izleyici ücretsizdir.</p></details>
+  <details><summary>Fiyatlar değişir mi?</summary><p>Fiyatları dönemsel olarak güncelleyebiliriz. Ödediğiniz dönem boyunca fiyatınız sabittir; yenilemelerden önce bilgilendirilirsiniz.</p></details>
+  </div></section>
+
+<footer id="siteFooter"></footer>
+<script src="js/site-config.js"></script>
+<script src="js/common.js"></script>
+<script type="module">
+  import { TIERS, PRICES, TERMINAL_OPTIONS, YEARLY_MONTHS, quote, planKey, formatTL, terminalOptions, maxTerminals } from './js/pricing.js';
+  const st = { period: 'monthly', n: 1 }, demo = !!window.SITE.demoPayment;
+  const href = (u) => 'href="' + u + '"';
+  const $ = (id) => document.getElementById(id);
+  const num = (x) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(x);
+
+  function card(t) {
+    // Seçilen terminal sayısı bu paketin satılan aralığının dışındaysa en yakın satılan seçeneğe çekilir (Başlangıç en fazla 3, Kurumsal en az 3)
+    const opts = terminalOptions(t.id), n = opts.includes(st.n) ? st.n : (st.n < opts[0] ? opts[0] : opts[opts.length - 1]), adj = n !== st.n;
+    const q = quote(t.id, n, st.period), monthlyNet = PRICES[t.id][n];
+    const headline = st.period === 'yearly' ? (q.netTL / 12) : monthlyNet;
+    const total = st.period === 'yearly'
+      ? `Yıllık toplam <b>${num(q.netTL)} ₺</b> + KDV = <b>${num(q.grossTL)} ₺</b><br>Aylık ödemeye göre <b>${num(q.yearlySavingsGrossTL)} ₺</b> tasarruf`
+      : `Aylık toplam <b>${num(q.netTL)} ₺</b> + KDV = <b>${num(q.grossTL)} ₺</b>`;
+    return `<div class="plan ${t.popular ? 'popular' : ''}">${t.popular ? '<span class="pop">EN ÇOK TERCİH EDİLEN</span>' : ''}
+      <div><h3>${t.name}</h3><div class="muted" style="font-size:14px">${t.tagline}</div></div>
+      <div><div class="price">${num(Math.round(headline))} ₺ <small>/ ay + KDV</small></div><div class="vat">${n} terminal${adj ? ` (bu pakette ${n > st.n ? 'en az' : 'en fazla'} ${n})` : ''} · ${num(Math.round(headline / n))} ₺ / terminal</div></div>
+      <div class="vat" style="margin-top:-6px">${total}</div>
+      <ul>${t.features.map((f) => `<li class="${f.soon ? 'soon-li' : ''}">${f.t}${f.soon ? '<span class="soon">Yakında</span>' : ''}</li>`).join('')}</ul>
+      <a class="btn primary block" ${href((demo ? 'demo-odeme.html' : 'hesap.html#/satin-al') + '?plan=' + planKey(t.id, n, st.period))}>Satın al</a>
+      <a class="btn block" ${href(demo ? window.SITE.appUrl : 'hesap.html#/kayit')}>14 gün ücretsiz dene</a></div>`;
+  }
+  function render() {
+    $('plans').innerHTML = Object.values(TIERS).map(card).join('');
+    $('terms').innerHTML = TERMINAL_OPTIONS.map((n) => `<button data-n="${n}" class="${st.n === n ? 'on' : ''}">${n}</button>`).join('');
+    document.querySelectorAll('#period button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.period));
+    $('note').textContent = 'Daha fazla terminal (11 ve üzeri) veya özel ihtiyaçlar için bizimle iletişime geçin. ' + (st.period === 'yearly' ? 'Yıllık ödemede ' + YEARLY_MONTHS + ' ay ücret alınır.' : '');
+  }
+  $('terms').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) { st.n = +b.dataset.n; render(); } });
+  $('period').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { st.period = b.dataset.v; render(); } });
+  render();
+
+  // karşılaştırma tablosu
+  const L = (t) => t.limits;
+  const rows = [
+    ['Aktif şantiye', (t) => (L(t).activeProjects == null ? 'Sınırsız' : L(t).activeProjects)],
+    ['Depolama (fotoğraf, belge)', (t) => L(t).storageGb + ' GB'],
+    ['Ücretsiz izleyici', (t) => (L(t).freeViewers || '—')],
+    ['Roller ve yetkiler', (t) => (t.id === 'starter' ? 'Sahip + Şantiye Şefi' : 'Tüm roller')],
+    ['Terminal sayısı', (t) => { const o = terminalOptions(t.id); return o[0] === o[o.length - 1] ? o[0] : o[0] + ' – ' + o[o.length - 1]; }],
+    ['1 terminal başına aylık fiyat (en düşük)', (t) => { const o = terminalOptions(t.id); return num(Math.round(PRICES[t.id][o[o.length - 1]] / o[o.length - 1])) + ' ₺'; }],
+    ['Şantiye AI asistanı (tüm paketlerde aynı)', () => '✓'],
+    ['Tüm operasyon modülleri', () => '✓'], ['Bulut yedek ve ekip çalışması', () => '✓'], ['Çevrimdışı çalışma', () => '✓'],
+  ];
+  $('cmp').innerHTML = `<thead><tr><th></th>${Object.values(TIERS).map((t) => `<th>${t.name}</th>`).join('')}</tr></thead><tbody>${rows.map(([l, f]) => `<tr><td><b>${l}</b></td>${Object.values(TIERS).map((t) => `<td>${f(t)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+</script>
+</body>
+</html>

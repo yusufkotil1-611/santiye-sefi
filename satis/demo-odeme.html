@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ödeme (demo) — E-Sefim</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header id="siteHeader"></header>
+<main class="portal"><div class="wrap"><div class="auth" style="max-width:480px"><div class="card" id="box" aria-live="polite"><p class="muted">Yükleniyor…</p></div></div></div></main>
+<footer id="siteFooter"></footer>
+<script src="js/site-config.js"></script>
+<script src="js/common.js"></script>
+<script type="module">
+  // Demo ödeme: kart sorulmaz, hiçbir yere istek gitmez, lisans değişmez. Gerçek ödeme hesap.html → billing-checkout yolundadır (site-config.js → demoPayment: false).
+  import { TIERS, PERIOD_LABEL, parsePlanKey, isValid, quote } from './js/pricing.js';
+  const box = document.getElementById('box'), num = (x) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(x);
+  const p = parsePlanKey(new URLSearchParams(location.search).get('plan'));
+  if (!p || !isValid(p.tier, p.terminals, p.period)) {
+    box.innerHTML = '<h2 style="font-size:24px">Önce bir paket seçin</h2><a class="btn primary block" href="fiyatlar.html">Paketleri gör</a>';
+  } else {
+    const q = quote(p.tier, p.terminals, p.period), plan = `${TIERS[p.tier].name} · ${p.terminals} kullanıcı · ${PERIOD_LABEL[p.period]}`;
+    box.innerHTML = `<h2 style="font-size:24px">Ödeme</h2>
+      <dl class="kv"><dt>Paket</dt><dd>${plan}</dd><dt>Tutar</dt><dd>${num(q.netTL)} ₺</dd><dt>KDV (%20)</dt><dd>${num(q.vatKurus / 100)} ₺</dd></dl>
+      <div style="font-size:30px;font-weight:800">${num(q.grossTL)} ₺</div>
+      <button class="btn primary block" id="pay">Öde</button><a class="btn block" href="fiyatlar.html">Paketi değiştir</a>
+      <p class="muted center" style="margin:0;font-size:14px">Demo: para çekilmez.</p>`;
+    document.getElementById('pay').onclick = () => {
+      box.innerHTML = `<div class="center" style="font-size:44px" aria-hidden="true">✅</div><h2 class="center" style="font-size:26px">Ödendi</h2>
+        <p class="center">${plan}<br><b>${num(q.grossTL)} ₺</b></p>
+        <p class="muted center" style="margin:0;font-size:14px">Bu bir demodur: para çekilmedi, hesabınızdaki paket değişmedi.</p>
+        <a class="btn primary block" id="open">Uygulamayı aç</a><a class="btn block" href="fiyatlar.html">Paketlere dön</a>`;
+      document.getElementById('open').href = window.SITE.appUrl;
+    };
+  }
+</script>
+</body>
+</html>
