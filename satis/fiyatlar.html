@@ -16,7 +16,7 @@
     <p>Her kullanıcı bir <b>terminal</b>dir. Paketlere belli sayıda terminal dahildir, fazlası her pakette <b>terminal başına ayda 750 ₺</b>. Tüm fiyatlar <b>KDV hariç</b> gösterilir.</p></div>
   <div class="pbar">
     <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">ÖDEME DÖNEMİ</div><div class="seg" id="period"><button data-v="monthly" class="on">Aylık</button><button data-v="yearly">Yıllık <span class="save">2 ay hediye</span></button></div></div>
-    <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">TERMİNAL (KULLANICI) SAYISI</div><div class="seg" id="terms"></div></div>
+    <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">TERMİNAL (KULLANICI) SAYISI</div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="seg" id="terms"></div><label id="ownBox" hidden style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700">Başka sayı <input class="in" id="own" type="number" inputmode="numeric" step="1" style="width:92px" aria-describedby="ownHint"></label></div><div id="ownHint" class="muted" role="status" style="font-size:13px;margin-top:6px"></div></div>
   </div>
   <div class="plans" id="plans"></div>
   <p class="note" id="note"></p>
@@ -39,16 +39,16 @@
 <script src="js/site-config.js"></script>
 <script src="js/common.js"></script>
 <script type="module">
-  import { TIERS, PRICES, EXTRA_TERMINAL, TERMINAL_OPTIONS, YEARLY_MONTHS, quote, planKey, formatTL, terminalOptions, maxTerminals } from './js/pricing.js';
-  const st = { period: 'monthly', n: 3 }, demo = !!window.SITE.demoPayment;
+  import { TIERS, PRICES, EXTRA_TERMINAL, TERMINAL_OPTIONS, YEARLY_MONTHS, MIN_TERMINALS, MAX_TERMINALS, quote, planKey, canChoose, nearestTerminals, terminalOptions } from './js/pricing.js';
+  const st = { period: 'monthly', n: 3, bad: false }, demo = !!window.SITE.demoPayment;
   const href = (u) => 'href="' + u + '"';
   const $ = (id) => document.getElementById(id);
   const num = (x) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(x);
 
   function card(t) {
-    // Seçilen terminal sayısı bu paketin satılan aralığının dışındaysa en yakın satılan seçeneğe çekilir (Başlangıç en fazla 3, Kurumsal en az 10)
-    const opts = terminalOptions(t.id), n = opts.includes(st.n) ? st.n : (st.n < opts[0] ? opts[0] : opts[opts.length - 1]), adj = n !== st.n;
-    const q = quote(t.id, n, st.period), monthlyNet = PRICES[t.id][n];
+    // Seçilen terminal sayısı bu paketin satılan aralığının dışındaysa en yakın sayıya çekilir (Başlangıç en fazla 3, Kurumsal en az 10)
+    const n = nearestTerminals(t.id, st.n), adj = n !== st.n;
+    const q = quote(t.id, n, st.period, { custom: demo }), monthlyNet = quote(t.id, n, 'monthly', { custom: demo }).netTL;
     const headline = st.period === 'yearly' ? (q.netTL / 12) : monthlyNet;
     const total = st.period === 'yearly'
       ? `Yıllık toplam <b>${num(q.netTL)} ₺</b> + KDV = <b>${num(q.grossTL)} ₺</b><br>Aylık ödemeye göre <b>${num(q.yearlySavingsGrossTL)} ₺</b> tasarruf`
@@ -58,16 +58,20 @@
       <div><div class="price">${num(Math.round(headline))} ₺ <small>/ ay + KDV</small></div><div class="vat">${n} terminal${adj ? ` (bu pakette ${n > st.n ? 'en az' : 'en fazla'} ${n})` : ''} · ${num(Math.round(headline / n))} ₺ / terminal</div></div>
       <div class="vat" style="margin-top:-6px">${total}</div>
       <ul>${t.features.map((f) => `<li class="${f.soon ? 'soon-li' : ''}">${f.t}${f.soon ? '<span class="soon">Yakında</span>' : ''}</li>`).join('')}</ul>
-      <a class="btn primary block" ${href((demo ? 'demo-odeme.html' : 'hesap.html#/satin-al') + '?plan=' + planKey(t.id, n, st.period))}>Satın al</a>
+      <a class="btn primary block" ${st.bad ? 'aria-disabled="true" style="opacity:.45;pointer-events:none"' : href((demo ? 'demo-odeme.html' : 'hesap.html#/satin-al') + '?plan=' + planKey(t.id, n, st.period))}>Satın al</a>
       <a class="btn block" ${href(demo ? window.SITE.appUrl : 'hesap.html#/kayit')}>14 gün ücretsiz dene</a></div>`;
   }
   function render() {
     $('plans').innerHTML = Object.values(TIERS).map(card).join('');
-    $('terms').innerHTML = TERMINAL_OPTIONS.map((n) => `<button data-n="${n}" class="${st.n === n ? 'on' : ''}">${n}</button>`).join('');
+    $('terms').innerHTML = TERMINAL_OPTIONS.map((n) => `<button data-n="${n}" class="${st.n === n && !st.bad ? 'on' : ''}">${n}</button>`).join('');
+    const hint = $('ownHint'); hint.textContent = demo ? `En az ${MIN_TERMINALS}, en fazla ${MAX_TERMINALS}` : ''; hint.style.color = st.bad ? 'var(--bad, #b42318)' : '';
     document.querySelectorAll('#period button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.period));
     $('note').textContent = '10 terminalden sonra da her ek terminal ayda 750 ₺ + KDV. Özel ihtiyaçlar için bizimle iletişime geçin. ' + (st.period === 'yearly' ? 'Yıllık ödemede ' + YEARLY_MONTHS + ' ay ücret alınır.' : '');
   }
-  $('terms').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) { st.n = +b.dataset.n; render(); } });
+  $('terms').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) { st.n = +b.dataset.n; st.bad = false; $('own').value = ''; render(); } });
+  // Elle yazılan sayı yalnızca demo ödemede: gerçek satışta her sayının ödeme sağlayıcısında fiyat planı olmalı (pricing.js → canChoose)
+  $('ownBox').style.display = demo ? 'flex' : 'none'; $('own').min = MIN_TERMINALS; $('own').max = MAX_TERMINALS;
+  $('own').addEventListener('input', () => { const v = $('own').value.trim(), n = Number(v); if (v === '') st.bad = $('own').validity.badInput; else if (canChoose('pro', n)) { st.n = n; st.bad = false; } else st.bad = true; render(); });
   $('period').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { st.period = b.dataset.v; render(); } });
   render();
 
@@ -78,7 +82,7 @@
     ['Depolama (fotoğraf, belge)', (t) => L(t).storageGb + ' GB'],
     ['Ücretsiz izleyici', (t) => (L(t).freeViewers || '—')],
     ['Roller ve yetkiler', (t) => (t.id === 'starter' ? 'Sahip + Şantiye Şefi' : '20 görevin hepsi')],
-    ['Terminal sayısı', (t) => { const o = terminalOptions(t.id); return o[0] === o[o.length - 1] ? o[0] : o[0] + ' – ' + o[o.length - 1]; }],
+    ['Terminal sayısı', (t) => { const o = terminalOptions(t.id), max = demo ? nearestTerminals(t.id, MAX_TERMINALS) : o[o.length - 1]; return o[0] === max ? max : o[0] + ' – ' + max; }],
     ['Dahil olandan fazla her terminal', (t) => (t.id === 'starter' ? '—' : num(EXTRA_TERMINAL) + ' ₺ / ay')],
     ['Şantiye AI asistanı (tüm paketlerde aynı)', () => '✓'],
     ['Tüm operasyon modülleri', () => '✓'], ['Bulut yedek ve ekip çalışması', () => '✓'], ['Çevrimdışı çalışma', () => '✓'],

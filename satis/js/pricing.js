@@ -51,6 +51,13 @@ export const PRICES = Object.fromEntries(Object.entries(PRICED_TERMINALS).map(([
 
 /** Sitede seçilebilen terminal sayıları: paketin içindekinden başlar */
 export const terminalOptions = (tier) => TERMINAL_OPTIONS.filter((n) => PRICES[tier] && PRICES[tier][n] != null && n >= INCLUDED_TERMINALS[tier]);
+/** Elle yazılan sayı: paketin içindekinden az olamaz (azı aynı fiyattır); Başlangıç 3'te sabit. Hazır satış satırı (billing_plans) olmayan sayılar
+ *  şimdilik yalnızca DEMO ödemede seçilir; gerçek ödeme açılmadan önce bu sayılar için de fiyat planı gerekir (isValid gerçek satışı denetler). */
+export const MIN_TERMINALS = 3, MAX_TERMINALS = 200;
+const topTerminals = (tier) => (tier === 'starter' ? INCLUDED_TERMINALS.starter : MAX_TERMINALS);
+export const canChoose = (tier, n) => !!INCLUDED_TERMINALS[tier] && Number.isInteger(n) && n >= INCLUDED_TERMINALS[tier] && n <= topTerminals(tier);
+/** İstenen sayıya bu pakette en yakın seçilebilir sayı */
+export const nearestTerminals = (tier, n) => Math.min(topTerminals(tier), Math.max(INCLUDED_TERMINALS[tier], n));
 export const maxTerminals = (tier) => { const o = terminalOptions(tier); return o[o.length - 1]; };
 export const planKey = (tier, terminals, period) => `${tier}-${terminals}-${period}`;
 
@@ -71,16 +78,16 @@ export function allPlanKeys() {
 }
 
 /**
- * Fiyat teklifi. Tutarlar kuruş cinsinden TAM SAYI (kayan nokta hatası yok).
+ * Fiyat teklifi (custom: elle yazılan sayı da olur). Tutarlar kuruş cinsinden TAM SAYI (kayan nokta hatası yok).
  * @returns {{key,tier,terminals,period,months,netKurus,vatKurus,grossKurus,netTL,grossTL,perMonthGrossTL,yearlySavingsGrossTL}}
  */
-export function quote(tier, terminals, period) {
-  if (!isValid(tier, terminals, period)) throw new Error('invalid_plan');
+export function quote(tier, terminals, period, { custom = false } = {}) {
+  if (!isValid(tier, terminals, period) && !(custom && canChoose(tier, terminals) && PERIODS.includes(period))) throw new Error('invalid_plan');
   const months = period === 'yearly' ? YEARLY_MONTHS : 1;
-  const netKurus = PRICES[tier][terminals] * months * 100;
+  const monthly = monthlyNet(tier, terminals), netKurus = monthly * months * 100;
   const vatKurus = Math.round(netKurus * VAT_RATE);
   const grossKurus = netKurus + vatKurus;
-  const monthlyGross = Math.round(PRICES[tier][terminals] * 100 * (1 + VAT_RATE));
+  const monthlyGross = Math.round(monthly * 100 * (1 + VAT_RATE));
   return {
     key: planKey(tier, terminals, period), tier, terminals, period, months, netKurus, vatKurus, grossKurus,
     netTL: netKurus / 100, grossTL: grossKurus / 100,

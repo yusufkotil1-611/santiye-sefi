@@ -16,13 +16,13 @@
 <script src="js/common.js"></script>
 <script type="module">
   // Demo ödeme: kart sorulmaz, hiçbir yere istek gitmez, lisans değişmez. Gerçek ödeme hesap.html → billing-checkout yolundadır (site-config.js → demoPayment: false).
-  import { TIERS, PERIOD_LABEL, parsePlanKey, isValid, quote } from './js/pricing.js';
+  import { TIERS, PERIOD_LABEL, parsePlanKey, isValid, canChoose, PERIODS, quote } from './js/pricing.js';
   const box = document.getElementById('box'), num = (x) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(x);
   const p = parsePlanKey(new URLSearchParams(location.search).get('plan'));
-  if (!p || !isValid(p.tier, p.terminals, p.period)) {
+  if (!p || !PERIODS.includes(p.period) || !(isValid(p.tier, p.terminals, p.period) || canChoose(p.tier, p.terminals))) {
     box.innerHTML = '<h2 style="font-size:24px">Önce bir paket seçin</h2><a class="btn primary block" href="fiyatlar.html">Paketleri gör</a>';
   } else {
-    const q = quote(p.tier, p.terminals, p.period), plan = `${TIERS[p.tier].name} · ${p.terminals} kullanıcı · ${PERIOD_LABEL[p.period]}`;
+    const q = quote(p.tier, p.terminals, p.period, { custom: true }), plan = `${TIERS[p.tier].name} · ${p.terminals} kullanıcı · ${PERIOD_LABEL[p.period]}`;
     box.innerHTML = `<h2 style="font-size:24px">Ödeme</h2>
       <dl class="kv"><dt>Paket</dt><dd>${plan}</dd><dt>Tutar</dt><dd>${num(q.netTL)} ₺</dd><dt>KDV (%20)</dt><dd>${num(q.vatKurus / 100)} ₺</dd></dl>
       <div style="font-size:30px;font-weight:800">${num(q.grossTL)} ₺</div>
