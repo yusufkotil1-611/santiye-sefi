@@ -43,6 +43,8 @@ export const TIERS = {
 export const BASE_PRICE = { starter: 2000, pro: 3000, enterprise: 9900 };
 export const INCLUDED_TERMINALS = { starter: 3, pro: 3, enterprise: 10 };
 export const EXTRA_TERMINAL = 750;
+/** Ücretsiz deneme süresi (gün); veritabanındaki create_workspace ve uygulamadaki paket seçimiyle aynı (test denetler) */
+export const TRIAL_DAYS = { starter: 14, pro: 7, enterprise: 3 };
 const PRICED_TERMINALS = { starter: [1, 2, 3], pro: [1, 2, 3, 5, 10], enterprise: [3, 5, 10] };
 const monthlyNet = (tier, n) => BASE_PRICE[tier] + EXTRA_TERMINAL * Math.max(0, n - INCLUDED_TERMINALS[tier]);
 

@@ -19,7 +19,7 @@
   .wl-fine{font-size:12px;color:var(--muted);line-height:1.45}
   .wl-in.sm{min-height:48px;font-size:16px}
   .wl-code:not(:placeholder-shown){text-align:center;font-weight:700;font-size:22px;letter-spacing:.25em;font-variant-numeric:tabular-nums}
-  .wl-list{display:flex;flex-direction:column;gap:8px}.wl-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 14px;border:2px solid var(--line);border-radius:16px;background:var(--surface-2);cursor:pointer;font:inherit;color:var(--ink)}.wl-item:hover{border-color:var(--brand)}.wl-item b{display:block}.wl-item small{color:var(--muted)}
+  .wl-list{display:flex;flex-direction:column;gap:8px}.wl-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 14px;border:2px solid var(--line);border-radius:16px;background:var(--surface-2);cursor:pointer;font:inherit;color:var(--ink)}.wl-item:hover,.wl-pick:has(input:checked){border-color:var(--brand)}.wl-pick input{accent-color:var(--brand);width:20px;height:20px;flex:none;margin:0}.wl-item b{display:block}.wl-item small{color:var(--muted)}
   .sync-btn{position:relative}.sync-btn .sync-n{position:absolute;top:1px;right:1px;min-width:16px;height:16px;border-radius:8px;background:var(--brand);color:#fff;font:700 10px/16px var(--font);text-align:center;font-style:normal;padding:0 3px}.sync-btn .sync-n:empty{display:none}
   .sync-btn[data-state=syncing] .ic{animation:spin 1s linear infinite}.sync-btn[data-state=idle]{color:var(--ok)}.sync-btn[data-state=offline],.sync-btn[data-state=readonly]{color:var(--warn)}.sync-btn[data-state=error],.sync-btn[data-state=revoked],.sync-btn[data-state=removed]{color:var(--bad)}
   @media(max-width:699px){.sync-btn{display:none}}
@@ -65,7 +65,7 @@
           <input class="wl-in sm" id="acPw" type="password" autocomplete="current-password" placeholder="Şifre" aria-label="Şifre">
           ${errBox()}${pre.notice ? `<div class="wl-info">${esc(pre.notice)}</div>` : ''}
           <button class="btn primary block" id="acGo">${pre.invite ? 'Giriş yap ve katıl' : 'Giriş yap'}</button>
-          <div class="wl-foot"><button class="wl-skip" id="acForgot">Şifremi unuttum</button><button class="wl-skip" id="acSignup"><b>Hesap oluştur</b>${pre.invite ? '' : ' · 14 gün ücretsiz'}</button></div>`);
+          <div class="wl-foot"><button class="wl-skip" id="acForgot">Şifremi unuttum</button><button class="wl-skip" id="acSignup"><b>Hesap oluştur</b>${pre.invite ? '' : ' · ücretsiz deneyin'}</button></div>`);
         const em = $('#acEmail'), pw = $('#acPw');
         const submit = () => guarded($('#acGo'), 'Giriş yapılıyor…', async () => {
           showErr(''); email = em.value.trim(); if (!email || !pw.value) return showErr('E-posta ve şifre gerekli');
@@ -77,7 +77,7 @@
         $('#acSignup').onclick = () => { email = em.value.trim(); go('signup'); };
         setTimeout(() => (email ? pw : em).focus(), 200);
       } else if (mode === 'signup') {
-        wlShell(`${pre.invite ? `<div><h1>Ekibe davet edildiniz</h1><p style="margin-top:6px">${invLine(pre.invite)} Katılmak için hesabınızı oluşturun, ücret ödemezsiniz.</p></div>` : '<div><h1>Hesap oluşturun</h1><p style="margin-top:6px">14 gün ücretsiz deneyin. Kart bilgisi istenmez.</p></div>'}
+        wlShell(`${pre.invite ? `<div><h1>Ekibe davet edildiniz</h1><p style="margin-top:6px">${invLine(pre.invite)} Katılmak için hesabınızı oluşturun, ücret ödemezsiniz.</p></div>` : '<div><h1>Hesap oluşturun</h1><p style="margin-top:6px">Pakete göre 14 güne kadar ücretsiz deneyin. Kart bilgisi istenmez.</p></div>'}
           <div class="wl-q" id="acQ">Bana ne ile hitap etmek istersiniz?</div>
           <input class="wl-in sm" id="acName" type="text" maxlength="30" autocomplete="nickname" placeholder="Adınız veya lakabınız" aria-labelledby="acQ" value="${esc(name)}">
           <input class="wl-in sm" id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="E-posta adresi" value="${esc(email)}" aria-label="E-posta">
@@ -145,14 +145,23 @@
      Firma yok / firma seç / bağlantı gerekli
      ===================================================================== */
   const NEW_WS = 'santiyesefi.newWs', markNew = (id) => { try { sessionStorage.setItem(NEW_WS, id); } catch (e) { /* */ } };
+  /* Ücretsiz deneme pakete göre: süreler sunucudaki create_workspace ile aynı (test denetler). Fiyat sayfası ?deneme=pro gibi bir seçimle gönderir. */
+  const TRIALS = A.TRIALS = [['starter', 'Başlangıç', 14, '3 kişi, 3 şantiye. Ekibe yalnızca şantiye şefi eklenir.'], ['pro', 'Profesyonel', 7, '3 kişi, 15 şantiye, bütün görevler.'], ['enterprise', 'Kurumsal', 3, '10 kişi, sınırsız şantiye, bütün görevler.']];
+  const T_KEY = 'santiyesefi.tplan', isTrial = (v) => TRIALS.some((t) => t[0] === v);
+  try { const q = new URLSearchParams(location.search).get('deneme'); if (isTrial(q)) sessionStorage.setItem(T_KEY, q); } catch (e) { /* */ }
   A.noWorkspace = () => new Promise((resolve) => {
-    wlShell(`<div><h1>Firmanızı kurun</h1><p style="margin-top:6px">Şantiye verileriniz bir <b>firmaya</b> bağlıdır; ekibiniz aynı veriyi paylaşır. İlk firmanızda 14 gün ücretsiz deneme başlar; denemede sizinle birlikte 3 kişi çalışabilir.</p></div>
+    let plan = null; try { plan = sessionStorage.getItem(T_KEY); } catch (e) { /* */ } if (!isTrial(plan)) plan = null;
+    wlShell(`<div><h1>Firmanızı kurun</h1><p style="margin-top:6px">Şantiye verileriniz bir <b>firmaya</b> bağlıdır; ekibiniz aynı veriyi paylaşır.</p></div>
       <input class="wl-in sm" id="acFirm" type="text" maxlength="60" autocomplete="organization" placeholder="Firma adı" aria-label="Firma adı">
+      <div role="radiogroup" aria-labelledby="acPlanQ"><div class="wl-q" id="acPlanQ">Hangi paketi ücretsiz deneyeceksiniz?</div>
+      <div class="wl-list" style="margin-top:8px">${TRIALS.map(([id, t, d, x]) => `<label class="wl-item wl-pick"><input type="radio" name="acPlan" value="${id}" ${plan === id ? 'checked' : ''}><span class="grow"><b>${t}</b><small>${x}</small></span><b>${d} gün</b></label>`).join('')}</div></div>
+      <p class="wl-fine">Deneme bir kez kullanılır; başladıktan sonra başka paketi deneyemezsiniz. Kart bilgisi istenmez.</p>
       ${errBox()}<button class="btn primary block" id="acGo">${I('building')}Firmayı oluştur</button>
       <div class="wl-info">Bir ekibe mi katılacaksınız? Firma kurmayın; size gönderilen <b>davet bağlantısına</b> dokunun. Bağlantınız yoksa yöneticinizden isteyin.</div>
       <div class="wl-foot"><button class="wl-skip" id="acOut">Çıkış yap</button></div>`);
     $('#acGo').onclick = () => guarded($('#acGo'), 'Oluşturuluyor…', async () => {
-      showErr(''); const id = await C().createWorkspace($('#acFirm').value.trim()); A.justCreated = id; markNew(id); resolve(id);
+      showErr(''); const pick = document.querySelector('[name=acPlan]:checked'); if (!pick) return showErr('Denemek istediğiniz paketi seçin');
+      const id = await C().createWorkspace($('#acFirm').value.trim(), pick.value); A.justCreated = id; markNew(id); resolve(id);
     });
     $('#acOut').onclick = async () => { await C().signOut(); location.reload(); };
     setTimeout(() => $('#acFirm').focus(), 200);

@@ -39,7 +39,7 @@
 <script src="js/site-config.js"></script>
 <script src="js/common.js"></script>
 <script type="module">
-  import { TIERS, PRICES, EXTRA_TERMINAL, TERMINAL_OPTIONS, YEARLY_MONTHS, MIN_TERMINALS, MAX_TERMINALS, quote, planKey, canChoose, nearestTerminals, terminalOptions } from './js/pricing.js';
+  import { TIERS, PRICES, EXTRA_TERMINAL, TRIAL_DAYS, TERMINAL_OPTIONS, YEARLY_MONTHS, MIN_TERMINALS, MAX_TERMINALS, quote, planKey, canChoose, nearestTerminals, terminalOptions } from './js/pricing.js';
   const st = { period: 'monthly', n: 3, bad: false }, demo = !!window.SITE.demoPayment;
   const href = (u) => 'href="' + u + '"';
   const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@
       <div class="vat" style="margin-top:-6px">${total}</div>
       <ul>${t.features.map((f) => `<li class="${f.soon ? 'soon-li' : ''}">${f.t}${f.soon ? '<span class="soon">Yakında</span>' : ''}</li>`).join('')}</ul>
       <a class="btn primary block" ${st.bad ? 'aria-disabled="true" style="opacity:.45;pointer-events:none"' : href((demo ? 'demo-odeme.html' : 'hesap.html#/satin-al') + '?plan=' + planKey(t.id, n, st.period))}>Satın al</a>
-      <a class="btn block" ${href(demo ? window.SITE.appUrl : 'hesap.html#/kayit')}>14 gün ücretsiz dene</a></div>`;
+      <a class="btn block" ${href(demo ? window.SITE.appUrl + (/\.html$/.test(window.SITE.appUrl) ? '' : '/') + '?deneme=' + t.id : 'hesap.html#/kayit')}>${TRIAL_DAYS[t.id]} gün ücretsiz dene</a></div>`;
   }
   function render() {
     $('plans').innerHTML = Object.values(TIERS).map(card).join('');
@@ -78,6 +78,7 @@
   // karşılaştırma tablosu
   const L = (t) => t.limits;
   const rows = [
+    ['Ücretsiz deneme (bir kez, tek paket)', (t) => TRIAL_DAYS[t.id] + ' gün'],
     ['Aktif şantiye', (t) => (L(t).activeProjects == null ? 'Sınırsız' : L(t).activeProjects)],
     ['Depolama (fotoğraf, belge)', (t) => L(t).storageGb + ' GB'],
     ['Ücretsiz izleyici', (t) => (L(t).freeViewers || '—')],

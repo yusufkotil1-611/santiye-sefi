@@ -115,7 +115,7 @@
     lsSet(k, v); try { document.cookie = `es_tid=${v}; path=/; max-age=63072000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; } catch (e) { /* */ }
     return v;
   };
-  C.createWorkspace = (name) => rpc('create_workspace', { p_name: name, p_device: C.trialId() });
+  C.createWorkspace = (name, plan) => rpc('create_workspace', { p_name: name, p_device: C.trialId(), p_plan: plan || 'starter' });
   /* Firma sahibi başka bir tarayıcıda açınca o da işaretlenir (bir kez) */
   C.markTrial = (ws) => { const k = `santiyesefi.tmark.${ws}`; if (lsGet(k)) return; rpc('mark_trial_device', { p_ws: ws, p_device: C.trialId() }).then(() => lsSet(k, '1'), () => {}); };
   C.acceptInvite = (token) => rpc('accept_invite', { p_token: String(token || '').trim() });
