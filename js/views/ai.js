@@ -383,7 +383,10 @@
     vocabC = m; vocabSig = sig; return vocabC;
   };
   const SUF = /^(?:lar|ler|lari|leri|in|un|nin|nun|im|um|imiz|umuz|miz|muz|iniz|unuz|i|u|a|e|ya|ye|yi|yu|da|de|ta|te|dan|den|tan|ten|ndan|nden|na|ne|nda|nde|si|su|sini|sunu|ki|li|lu|lik|luk|siz|suz|ci|cu|dir|tir|dur|tur|mi|mu|dik|duk|tik|tuk|di|du|ti|tu|yor|iyor|uyor|acak|ecek|mis|mus|ip|up|ce|ca){1,3}$/;
-  const known = (t, V) => V.has(t) || SMALL.has(t) || [...V.keys()].some((w) => w.length >= 4 && t.length > w.length && t.startsWith(w) && SUF.test(t.slice(w.length)));   // ekli doğru kelime ("borcumuz", "stoklar")
+  /* Doğru yazılmış gündelik kelimeler: benzediği personel/firma adına çevrilmez ("azalan" → "Arslan" sanılıyordu) */
+  let plainC = null;
+  const plain = () => plainC || (plainC = new Set(`${(window.SSNlu || {}).COMMON || ''} azalan azaldı azalıyor artan arttı kalan biten bitti bitiyor eksilen tükenen geciken gecikti yaklaşan bekleyen yapılan alınan verilen satılan çalışan gelen giden konutlar konutları daireler evler kaça kaçtan mal`.split(/\s+/).map(N).filter((w) => w.length >= 4)));
+  const known = (t, V) => V.has(t) || SMALL.has(t) || plain().has(t) || [...V.keys()].some((w) => w.length >= 4 && t.length > w.length && t.startsWith(w) && SUF.test(t.slice(w.length)));   // ekli doğru kelime ("borcumuz", "stoklar")
   /* tek kelime için en iyi aday: { w, cost } */
   function bestFor(t, V) {
     if (ABBR[t] != null) return { w: ABBR[t], cost: 0.3 };
@@ -566,6 +569,13 @@
       const ch = list.filter((x) => x.pc).sort((a, b) => Math.abs(b.pc.pct) - Math.abs(a.pc.pct));
       return { html: ch.length ? `<b>Malzeme fiyat değişimleri</b> (son iki alış)${tbl(['Malzeme', 'Son fiyat', 'Değişim'], ch.slice(0, 8).map((x) => [esc(x.m.name), `${U.money2(x.pc.to.price)}/${esc(x.m.unit)}`, `<b class="${x.pc.pct > 0.5 ? 'neg' : x.pc.pct < -0.5 ? 'pos' : ''}">${x.pc.pct >= 0 ? '+' : ''}%${U.num(x.pc.pct, 1)}</b>`]))}` : 'Karşılaştırma için en az iki fiyatlı alış gereken malzeme yok.', links: [L('Stok', 'stock')] };
     },
+    late() {
+      const t = U.today(), a = C.active(), my = (x) => a === 'all' || !x.projectId || x.projectId === a, ago = (d) => `${U.diff(d, t)} gün`;
+      const ts = SS.D.tasks.filter((x) => my(x) && x.end && x.end < t && Number(x.progress || 0) < 100).sort((x, y) => x.end.localeCompare(y.end)), td = openTodos().filter((x) => my(x) && x.due && x.due < t);
+      if (!ts.length && !td.length) return { html: 'Bitiş tarihi geçmiş iş kalemi veya görev görünmüyor. ✅', links: [L('Projeler', 'projects'), L('Görevler', 'todos')] };
+      const more = (l) => (l.length > 8 ? `<span class="sub">ve ${l.length - 8} tane daha.</span>` : '');
+      return { html: `${ts.length ? `<b class="neg">${ts.length} iş kalemi</b> bitiş tarihini geçti:${tbl(['İş kalemi', 'İlerleme', 'Gecikme'], ts.slice(0, 8).map((x) => [`${esc(x.name)}<br><span class="sub">${esc(ui.projectName(x.projectId))}</span>`, `%${U.num(x.progress || 0)}`, `<b>${ago(x.end)}</b>`]))}${more(ts)}` : ''}${td.length ? `<b class="wrn">${td.length} görev</b> gecikti:${tbl(['Görev', 'Gecikme'], td.slice(0, 8).map((x) => [esc(x.title), ago(x.due)]))}${more(td)}` : ''}`, links: [L('Projeler', 'projects'), L('Görevler', 'todos')], chips: ['Şantiye takvime göre nasıl gidiyor?'] };
+    },
     advances(n, r) {
       r = r || { from: U.monthStart(U.monthKey(U.today())), to: U.today(), label: 'bu ay' };
       const ws = C.workers(), l = SS.D.advances.filter((a) => ws.some((w) => w.id === a.workerId) && C.inRange(a.date, r.from, r.to));
@@ -609,6 +619,8 @@
     if (/kolon|perde/.test(n) && /beton/.test(n) && dimM) { const h = len || 2.8; return r('kolon', { a: num(dimM[1]), b: num(dimM[2]), h, n: cnt || 1 }, [`${dimM[1]}×${dimM[2]} cm`, `h=${h} m`, `${cnt || 1} adet`]); }
     if (/kiris/.test(n) && /beton/.test(n) && dimM && len) return r('kiris', { b: num(dimM[1]), h: num(dimM[2]), L: len }, [`${dimM[1]}×${dimM[2]} cm`, `${len} m`], ['döşeme kalınlığı 15 cm düşüldü']);
     if (/beton|dosem|radye|temel|plak/.test(n) && dimM && (cm || ask)) { const t = cm || 20; return r('plak', { L: num(dimM[1]), W: num(dimM[2]), t, n: cnt || 1 }, [`${dimM[1]}×${dimM[2]} m`, `${t} cm kalınlık`], cm ? [] : ['kalınlık 20 cm varsayıldı']); }
+    /* "100 m2 döşeme kaç m³ beton": yalnızca alan verildiyse kare plan varsayılır (hacmi değiştirmez, kalıp kenarını etkiler) */
+    if (/dosem|radye|temel|plak|grobeton/.test(n) && /beton|m3|metrekup/.test(n) && area && (cm || ask)) { const t = cm || 20, k = Math.round(Math.sqrt(area) * 1000) / 1000; return r('plak', { L: k, W: k, t, n: cnt || 1 }, [`${U.num(area)} m² alan`, `${t} cm kalınlık`], [...(cm ? [] : ['kalınlık 20 cm varsayıldı']), 'kalıp için kare plan varsayıldı']); }
     if (/egim/.test(n) && cm && len) return r('egim', { dh: cm, L: len }, [`${U.num(cm)} cm fark`, `${U.num(len)} m`]);
     return null;
   }
@@ -643,18 +655,19 @@
     { id: 'orders', d: D, s: (n) => W(n, [[/siparis|satin alma|talep|teslimat|teslim/, 8], [/bekleyen|acik|geciken|durum/, 2]]) - (/ne siparis|siparis (ver|onerisi)|ne almaliyim/.test(n) ? 20 : 0), run: () => A.orders() },
     { id: 'reorder', d: D, s: (n) => W(n, [[/ne siparis|siparis (ver|onerisi)|ne almaliyim|ne temin|eksik malzeme|satin almam|tedarik et/, 16]]), run: () => A.reorder() },
     { id: 'todo', d: D, s: (n) => W(n, [[/gorev|yapilacak(lar)? liste|is listesi|hatirlatma|toplanti/, 9], [/acik|bekleyen|geciken|benim|neler/, 2]]), run: () => A.todo() },
+    { id: 'late', d: D, s: (n) => (/\bek is/.test(n) ? 0 : W(n, [[/\b(geciken|gecikmis|gecikti|gecikiyor|geride kalan|suresi gecen)\b.*\b(is|isler|islerim|islerimiz|kalem|kalemler|kalemleri|imalat|imalatlar)\b|\b(is|isler|islerim|islerimiz|kalemleri|imalatlar)\b.*\b(geciken|gecikmis|gecikti|gecikiyor|geride)\b/, 17]])), run: () => A.late() },
     { id: 'forecast', d: D, s: (n) => W(n, [[/butce.{0,20}(as|yet|kal|tahmin)|asar mi|asiyor mu|tahmini (maliyet|bitis maliyet)|\beac\b|projeksiyon|kalan butce/, 16]]), run: () => A.forecast() },
     { id: 'cashfc', d: D, s: (n) => W(n, [[/(onumuzdeki|gelecek|sonraki).{0,15}(gun|hafta|ay).{0,20}(nakit|odeme|tahsilat|para)|nakit (tahmin|akis|durum)|likidite|nakit yeter/, 15]]), run: () => A.cashfc() },
     { id: 'attendance', d: D, s: (n) => (/(kac|kimse|kim|kimler).*(kisi|isci|personel|calisan)|sahada|devamsiz|bugun.*calis|puantaj durum|kim gelmedi|yoklama|gelmeyen/.test(n) && !/maliyet|tutar|maas|para/.test(n) ? 12 : 0), run: (n) => A.attendance(n) },
     { id: 'payroll', d: D, s: (n) => W(n, [[/maas|bordro|ucret|net odenecek/, 8], [/toplam|ne kadar/, 3]]), run: (n, r) => A.payroll(n, r) },
     { id: 'labor', d: D, s: (n) => (/isci|iscilik|yevmiye|puantaj|calisan|kalfa/.test(n) ? W(n, [[/isci|iscilik|yevmiye|puantaj|calisan|kalfa/, 5], [/maliyet|tutar|ne kadar|toplam|odeme|gider|para/, 4]]) : 0), run: (n, r) => A.labor(n, r) },
-    { id: 'stock', d: D, s: (n) => W(n, [[/stok|stog|kritik|tukenecek|tukeniyor|kaldi|depo|malzeme/, 5], [/kac (torba|ton|adet|m3|kg|metre)|ne kadar kaldi/, 4]]) + (findMats(n).length && /kac|ne kadar|kalan|var\b/.test(n) && !/harca|maliyet/.test(n) ? 8 : 0), run: (n) => A.stock(n) },
+    { id: 'stock', d: D, s: (n) => W(n, [[/stok|stog|kritik|tukenecek|tukeniyor|kaldi|depo|malzeme/, 5], [/kac (torba|ton|adet|m3|kg|metre)|ne kadar kaldi/, 4], [/(malzeme|stok|stog|depo).*\b(azalan|azaldi|azaliyor|biten|bitti|bitiyor|bitmek|bitecek|tukenen|tukendi|eksilen)|\b(azalan|azaldi|azaliyor|biten|bitti|bitiyor|bitmek|bitecek|tukenen|tukendi|eksilen)\b.*(malzeme|stok|stog|depo)/, 9]]) + (findMats(n).length && /kac|ne kadar|kalan|var\b/.test(n) && !/harca|maliyet/.test(n) ? 8 : 0) + (findMats(n).length && /\byeter(li)? (mi|olur)|\byetecek|\byetisir/.test(n) ? 16 : 0), run: (n) => A.stock(n) },
     { id: 'debt', d: D, s: (n) => W(n, [[/borc|odeyecegiz|odenecek|vadesi|gecikmis odeme|kime|cari/, 7]]), run: () => A.debt() },
     { id: 'recv', d: D, s: (n) => W(n, [[/alacak|tahsilat|taksit|musteri.*(gecik|borc)|tahsil/, 7]]), run: () => A.recv() },
     { id: 'sales', d: D, s: (n) => W(n, [[/satis|satildi|daire|musait|rezerve|ciro/, 6]]), run: () => A.sales() },
-    { id: 'progress', d: D, s: (n) => W(n, [[/ilerleme|yuzde kac|ne kadar bitti|tamamlan|takvim|gerid|ne zaman bit|bitis|nasil gidiyor/, 6]]), run: () => A.progress() },
+    { id: 'progress', d: D, s: (n) => W(n, [[/\bkalan (is|isler|islerim|islerimiz|imalat|imalatlar)\b/, 14], [/ilerleme|yuzde kac|ne kadar bitti|tamamlan|takvim|gerid|ne zaman bit|bitis|nasil gidiyor/, 6]]), run: () => A.progress() },
     { id: 'profit', d: D, s: (n) => W(n, [[/\bkar\b|zarar|nakit|gelir|\bnet\b|kasa/, 5]]) - (/ilerleme/.test(n) ? 6 : 0), run: (n, r) => A.profit(n, r) },
-    { id: 'contracts', d: D, s: (n) => W(n, [[/sozlesme|bitiyor|biten/, 6], [/sozlesme/, 4]]), run: () => A.contracts() },
+    { id: 'contracts', d: D, s: (n) => (/malzeme|stok|stog|depo/.test(n) && !/sozlesme/.test(n) ? 0 : W(n, [[/sozlesme|bitiyor|biten/, 6], [/sozlesme/, 4]])), run: () => A.contracts() },
     { id: 'machines', d: D, s: (n) => W(n, [[/makine|vinc|bakim|yakit|jenerator|ekskavator|pompa|forklift/, 7]]), run: (n, r) => A.machines(n, r) },
     { id: 'safety', d: D, s: (n) => W(n, [[/isg|guvenlik|kusur|eksik kart|kaza|baret|kalite|punch/, 7]]), run: () => A.safety() },
     { id: 'weather', d: D, s: (n) => W(n, [[/hava|yagmur|yagis|durdu|durma|is durma/, 6]]), run: (n, r) => A.weather(n, r) },
