@@ -131,8 +131,10 @@
     { k: 'assets', t: 'Demirbaş Listesi', d: 'Aletler, değerleri ve kimde oldukları', i: 'tool' },
     { k: 'letters', t: 'Evrak Defteri', d: 'Gelen ve giden yazılar', i: 'mail' },
   ];
+  const NEED = { daily: 'diary', payroll: 'payrolls', expenses: 'expenses', stock: 'diary', hakedis: 'hakedis', sales: 'units', contracts: 'contracts', machines: 'machines', cashplan: 'cash', cash: 'cash', cheques: 'cheques', quotes: 'quotes', leads: 'leads', tickets: 'tickets', certs: 'certs', leaves: 'certs', risks: 'risks', incidents: 'incidents', visits: 'visits', assets: 'assets' };
+  const cards = () => CARDS.filter((c) => !NEED[c.k] || SS.can.read(NEED[c.k])), pick = (s) => { const l = cards(); if (!l.some((c) => c.k === s.type)) s.type = l[0].k; return s; };
   function previewBody() {
-    const s = ui.vs('reports', { type: 'daily', date: U.today() }), def = R.build(s.type), card = CARDS.find((c) => c.k === s.type);
+    const s = pick(ui.vs('reports', { type: 'daily', date: U.today() })), def = R.build(s.type), card = CARDS.find((c) => c.k === s.type);
     return `<div class="card pad stack"><div class="row between wrap"><div><h3>${esc(def.title)}</h3><p class="sub">Önizleme · ${esc(def.project)}</p></div><div class="row wrap">
       <button class="btn primary" data-action="rep.out" data-fmt="pdf">${I('printer')}PDF / Yazdır</button><button class="btn" data-action="rep.out" data-fmt="xlsx">${I('sheet')}Excel (.xlsx)</button><button class="btn" data-action="rep.out" data-fmt="csv">${I('file')}CSV</button>${ui.isApp() ? '' : `<button class="btn ghost" data-action="rep.tab">${I('eye')}Yeni sekmede aç</button>`}</div></div>
       <iframe class="rframe" title="${esc(def.title)}" srcdoc="${esc(SS.exp.doc(def))}"></iframe></div>`;
@@ -140,13 +142,13 @@
   SS.views.reports = {
     title: 'Raporlar',
     render() {
-      const s = ui.vs('reports', { type: 'daily', date: U.today() }), wf = ui.vs('workforce', { month: U.monthKey(U.today()) }), ex = ui.vs('expenses', { from: '', to: '' });
+      const s = pick(ui.vs('reports', { type: 'daily', date: U.today() })), wf = ui.vs('workforce', { month: U.monthKey(U.today()) }), ex = ui.vs('expenses', { from: '', to: '' });
       const hist = SS.D.reports.slice(0, 8);
       const param = s.type === 'daily' ? `<label class="filt"><span>Rapor tarihi</span><input class="select" type="date" value="${s.date}" max="${U.today()}" data-vs="reports.date" data-upd="rep-prev"></label>`
         : s.type === 'payroll' ? `<label class="filt"><span>Dönem</span><select class="select" data-vs="workforce.month" data-upd="rep-prev">${ui.opts(U.monthsBack(12).reverse().map((m) => [m, U.monthLabel(m)]), wf.month)}</select></label>`
         : s.type === 'expenses' ? `<label class="filt"><span>Başlangıç</span><input class="select" type="date" value="${ex.from || ''}" data-vs="expenses.from" data-upd="rep-prev"></label><label class="filt"><span>Bitiş</span><input class="select" type="date" value="${ex.to || ''}" data-vs="expenses.to" data-upd="rep-prev"></label>` : '';
       return `<div class="page">${ui.head({ title: 'Raporlar', sub: 'Kurumsal başlıklı PDF ve Excel çıktıları · şantiye filtresi üst menüdeki seçime göre uygulanır' })}
-        <div class="rcards">${CARDS.map((c) => `<button class="rcard ${c.k === s.type ? 'on' : ''}" data-action="rep.pick" data-k="${c.k}"><span class="kpi-ic tone-brand">${I(c.i)}</span><b>${c.t}</b><small>${c.d}</small></button>`).join('')}</div>
+        <div class="rcards">${cards().map((c) => `<button class="rcard ${c.k === s.type ? 'on' : ''}" data-action="rep.pick" data-k="${c.k}"><span class="kpi-ic tone-brand">${I(c.i)}</span><b>${c.t}</b><small>${c.d}</small></button>`).join('')}</div>
         ${param ? `<div class="toolbar">${param}</div>` : ''}${ui.region('rep-prev', previewBody)}
         <div class="card"><div class="card-h"><h3>Rapor Geçmişi</h3></div><div class="card-b rhist">${hist.length ? hist.map((h) => `<div class="rh"><span class="kpi-ic tone-info">${I(h.fmt === 'pdf' ? 'printer' : 'sheet')}</span><div class="grow"><b style="font-size:14px">${esc(h.title)}</b><div class="sub">${esc(h.project || '')} · ${U.fmtDate(h.date)}</div></div>${ui.badge(h.fmt.toUpperCase(), 'muted')}</div>`).join('') : '<p class="muted">Henüz rapor alınmadı</p>'}</div></div></div>`;
     },

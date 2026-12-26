@@ -742,7 +742,7 @@
   }
   SS.ai = { answer, calcFromText };
   /* Yeni modüllerin niyetleri js/views/ai-plus.js içinde eklenir */
-  SS.aiKit = { INTENTS, HARD, W, tbl, L, act, ul, parseDate, isAsk, findWorker, findFirm, findProj, defPid, N };
+  SS.aiKit = { A, INTENTS, HARD, W, tbl, L, act, ul, parseDate, isAsk, findWorker, findFirm, findProj, defPid, N };
   /* Hafta sonuna doğru (cuma/cumartesi) haftalık raporu hatırlat; rapor bu hafta hazırlandıysa susar */
   const weekKey = () => U.addDays(U.today(), -((U.dow(U.today()) + 6) % 7));
   C.alertHooks.push((out, today) => {

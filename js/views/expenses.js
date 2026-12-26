@@ -126,11 +126,11 @@
     const f = SS.store.find('firms', el.dataset.id), my = SS.D.expenses.filter((e) => e.firmId === f.id).sort((a, b) => b.date.localeCompare(a.date));
     const total = U.sum(my, (e) => e.amount), paid = U.sum(my.filter((e) => e.status === 'Ödendi'), (e) => e.amount);
     const cons = SS.D.contracts.filter((c) => c.firmId === f.id).map((c) => ({ c, s: C.contractStats(c) }));
-    ui.sheet({ title: esc(f.name), side: true, noFocus: true, headExtra: ui.badge(f.type, 'brand'), body: `
+    ui.sheet({ title: esc(f.name), side: true, noFocus: true, headExtra: ui.badge(f.type, 'brand'), body: `${SS.can.read('expenses') ? `
       <div class="fsum"><div><small>Toplam</small><b>${U.compact(total)}</b></div><div><small>Ödenen</small><b class="pos">${U.compact(paid)}</b></div><div><small>Kalan borç</small><b class="${total - paid ? 'wrn' : ''}">${U.compact(total - paid)}</b></div></div>
       ${cons.length ? `<div class="section-t">Sözleşmeler</div>${cons.map(({ c, s }) => `<div class="ins" style="margin:8px 0"><span><b>${esc(c.title)}</b><small>Sözleşme ${U.money(c.amount)} · hakediş bakiyesi ${U.money(s.balance)}</small></span></div>`).join('')}` : ''}
       <div class="section-t" style="margin-top:12px">Son hareketler</div>
-      ${my.slice(0, 12).map((e) => `<div class="row between" style="padding:9px 0;border-top:1px solid var(--line-2)"><div><b style="font-size:14px">${esc(e.desc)}</b><div class="sub">${U.fmtDate(e.date)} · ${ui.badge(C.expStatus(e), stTone[C.expStatus(e)])}</div></div><b>${U.money(e.amount)}</b></div>`).join('') || '<p class="muted">Hareket yok</p>'}
+      ${my.slice(0, 12).map((e) => `<div class="row between" style="padding:9px 0;border-top:1px solid var(--line-2)"><div><b style="font-size:14px">${esc(e.desc)}</b><div class="sub">${U.fmtDate(e.date)} · ${ui.badge(C.expStatus(e), stTone[C.expStatus(e)])}</div></div><b>${U.money(e.amount)}</b></div>`).join('') || '<p class="muted">Hareket yok</p>'}` : ''}
       <p class="sub" style="margin-top:10px">${f.phone ? `Tel: ${esc(f.phone)}` : ''}${f.contact ? ` · Yetkili: ${esc(f.contact)}` : ''}</p>`,
       footer: `<button class="btn" data-action="firm.statement" data-id="${f.id}">${I('printer')}Cari ekstre (PDF)</button><button class="btn" data-action="firm.edit" data-id="${f.id}">${I('edit')}Düzenle</button>` });
   };

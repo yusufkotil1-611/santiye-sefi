@@ -25,9 +25,9 @@
   const MSG = {
     not_authenticated: 'Oturum süreniz doldu, yeniden giriş yapın', email_not_verified: 'E-posta adresiniz henüz doğrulanmadı',
     not_member: 'Bu firmanın üyesi değilsiniz', forbidden: 'Bu işlem için yetkiniz yok', license_readonly: 'Lisans askıda: değişiklik yapılamaz',
-    terminal_limit: 'Satın aldığınız terminal sayısı dolu', viewer_limit: 'İzleyici hakkınız dolu', role_not_in_plan: 'Paketiniz bu role izin vermiyor',
+    terminal_limit: 'Kişi sınırınız dolu. Bekleyen bir daveti iptal edin veya ekipten birini çıkarın', viewer_limit: 'İzleyici hakkınız dolu', role_not_in_plan: 'Paketiniz bu role izin vermiyor',
     project_limit: 'Paketinizdeki aktif şantiye sınırına ulaştınız', workspace_limit: 'En fazla 3 firma oluşturabilirsiniz',
-    invite_invalid: 'Davet kodu geçersiz veya kullanılmış', invite_expired: 'Davetin süresi dolmuş', invite_email_mismatch: 'Bu davet başka bir e-posta adresi için gönderilmiş',
+    invite_invalid: 'Davet bağlantısı geçersiz veya kullanılmış', invite_expired: 'Davetin süresi dolmuş', invite_email_mismatch: 'Bu davet başka bir e-posta adresi için gönderilmiş',
     already_member: 'Bu kişi zaten firmada', member_not_found: 'Üye bulunamadı', invalid_name: 'Ad en az 2 karakter olmalı', invalid_email: 'E-posta adresi geçersiz',
     invalid_role: 'Geçersiz rol', invalid_device: 'Cihaz kaydı geçersiz', device_revoked: 'Bu cihaz çıkarıldı', device_unknown: 'Cihaz kayıtlı değil', storage_quota: 'Depolama kotanız doldu',
     invalid_push: 'Bildirim adresi geçersiz', invalid_request: 'Geçersiz istek', method_not_allowed: 'Geçersiz istek',
@@ -108,7 +108,16 @@
     try { const list = await rpc('my_workspaces'); C.saveCache({ workspaces: list, userId: C.user && C.user.id, email: C.user && C.user.email }); return { list, offline: false }; }
     catch (e) { if (e.offline) return { list: C.cache().workspaces || [], offline: true }; throw e; }
   };
-  C.createWorkspace = (name) => rpc('create_workspace', { p_name: name });
+  /* Bu tarayıcının deneme işareti: rastgele numara, çıkışta silinmez (aynı cihazdan ikinci ücretsiz deneme açılmasın). Satış sitesi de aynısını okur. */
+  C.trialId = () => {
+    const k = 'santiyesefi.tid', ok = (v) => /^[0-9a-f]{32}$/.test(v || ''), m = /(?:^|; )es_tid=([0-9a-f]{32})/.exec(document.cookie || '');
+    let v = lsGet(k); if (!ok(v)) v = m ? m[1] : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    lsSet(k, v); try { document.cookie = `es_tid=${v}; path=/; max-age=63072000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; } catch (e) { /* */ }
+    return v;
+  };
+  C.createWorkspace = (name) => rpc('create_workspace', { p_name: name, p_device: C.trialId() });
+  /* Firma sahibi başka bir tarayıcıda açınca o da işaretlenir (bir kez) */
+  C.markTrial = (ws) => { const k = `santiyesefi.tmark.${ws}`; if (lsGet(k)) return; rpc('mark_trial_device', { p_ws: ws, p_device: C.trialId() }).then(() => lsSet(k, '1'), () => {}); };
   C.acceptInvite = (token) => rpc('accept_invite', { p_token: String(token || '').trim() });
   C.licenseInfo = async (ws) => {
     try { const i = await rpc('license_info', { p_ws: ws }); C.saveCache({ [`info.${ws}`]: i, [`checked.${ws}`]: Date.now() }); return i; }
@@ -117,20 +126,9 @@
   /** Çevrimdışıyken son bilinen lisans bilgisi; 14 günden eskiyse null (bağlanmak gerekir) */
   C.cachedLicense = (ws) => { const c = C.cache(); const t = c[`checked.${ws}`]; return t && Date.now() - t < OFFLINE_GRACE_MS ? c[`info.${ws}`] : null; };
   C.team = (ws) => rpc('list_team', { p_ws: ws });
-  /* Davet: `emailInvites` açıksa Edge Function (invite-send) daveti çağıranın yetkisiyle oluşturur VE e-postayla gönderir.
-     Fonksiyon yoksa / ulaşılamıyorsa (ağ, dağıtım) doğrudan RPC'ye düşer: kod yine ekranda gösterilir. İş kuralı hataları (terminal dolu vb.) olduğu gibi iletilir. */
-  C.invite = async (ws, email, role) => {
-    if (cfg.emailInvites && client.functions) {
-      const { data, error } = await client.functions.invoke('invite-send', { body: { workspace_id: ws, email, role } });
-      if (!error && data && data.token) return { invite_id: data.inviteId, token: data.token, email: data.email, role: data.role, expires_at: data.expiresAt, emailed: !!data.emailed };
-      if (error) {
-        let code = null;
-        try { code = (await error.context.json()).error; } catch (e) { /* gövde yok: ağ/dağıtım sorunu */ }
-        if (code && code !== 'server_error') throw new Error(code);
-      }
-    }
-    return rpc('invite_member', { p_ws: ws, p_email: email, p_role: role });
-  };
+  /* Davet bağlantısı: tek kişilik, 7 gün geçerli. invitePreview oturumsuz da çalışır (yalnızca firma adı + görev döner). */
+  C.createInvite = (ws, role) => rpc('create_invite_link', { p_ws: ws, p_role: role });
+  C.invitePreview = (token) => rpc('invite_preview', { p_token: token });
   C.revokeInvite = (id) => rpc('revoke_invite', { p_invite: id });
   C.removeMember = (ws, uid) => rpc('remove_member', { p_ws: ws, p_user: uid });
   C.setRole = (ws, uid, role) => rpc('change_member_role', { p_ws: ws, p_user: uid, p_role: role });

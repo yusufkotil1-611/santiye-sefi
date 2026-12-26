@@ -1,6 +1,6 @@
 /* E-Sefim â€” Ã§evrimdÄ±ÅŸÄ± Ã§alÄ±ÅŸma iÃ§in servis Ã§alÄ±ÅŸanÄ± (service worker)
    Strateji: Ã¶nce Ã¶nbellek, arkadan gÃ¼ncelle (stale-while-revalidate). Ä°lk aÃ§Ä±lÄ±ÅŸtan sonra internetsiz Ã§alÄ±ÅŸÄ±r. */
-const VERSION = 'santiye-sefi-20261226-095511';
+const VERSION = 'santiye-sefi-20261226-103416';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/modules.css',
@@ -9,7 +9,7 @@ const ASSETS = [
   'js/config.js', 'js/vendor/supabase.js', 'js/sync-core.js', 'js/cloud.js', 'js/push.js',
   'js/views/welcome.js', 'js/views/account.js', 'js/views/dashboard.js', 'js/views/projects.js', 'js/views/expenses.js', 'js/views/hakedis.js', 'js/views/contracts.js',
   'js/views/sales.js', 'js/views/workforce.js', 'js/views/stock.js', 'js/views/diary.js', 'js/views/safety.js',
-  'js/views/machines.js', 'js/cad-core.js', 'js/cad-gl.js', 'js/cad-samples.js', 'js/cad-load.js', 'js/views/dwg.js', 'js/nlu.js', 'js/cad-knowledge.js', 'js/views/dwg-ai.js', 'js/vendor/cad-reader.js', 'js/vendor/pdf.js', 'js/vendor/pdf.worker.js', 'js/vendor/pdf-wasm/jbig2.wasm', 'js/vendor/pdf-wasm/openjpeg.wasm', 'js/vendor/pdf-wasm/qcms_bg.wasm', 'js/views/ai.js', 'js/views/calendar.js', 'js/views/crm.js', 'js/views/quotes.js', 'js/views/cash.js', 'js/views/gate.js', 'js/views/sitelog.js', 'js/views/sgk.js', 'js/views/docs.js', 'js/views/extras.js', 'js/views/scan.js', 'js/views/paste.js', 'js/views/assets.js', 'js/views/hse.js', 'js/views/letters.js', 'js/views/ai-plus.js', 'js/views/ai-cloud.js', 'js/views/guide.js', 'js/views/reports.js', 'js/views/concrete.js', 'js/views/orders.js', 'js/views/todos.js', 'js/views/forms.js', 'js/views/settings.js', 'js/views/palette.js', 'js/views/projpanel.js', 'js/app.js',
+  'js/views/machines.js', 'js/cad-core.js', 'js/cad-gl.js', 'js/cad-samples.js', 'js/cad-load.js', 'js/views/dwg.js', 'js/nlu.js', 'js/cad-knowledge.js', 'js/views/dwg-ai.js', 'js/vendor/cad-reader.js', 'js/vendor/pdf.js', 'js/vendor/pdf.worker.js', 'js/vendor/pdf-wasm/jbig2.wasm', 'js/vendor/pdf-wasm/openjpeg.wasm', 'js/vendor/pdf-wasm/qcms_bg.wasm', 'js/views/ai.js', 'js/views/calendar.js', 'js/views/crm.js', 'js/views/quotes.js', 'js/views/cash.js', 'js/views/gate.js', 'js/views/sitelog.js', 'js/views/sgk.js', 'js/views/docs.js', 'js/views/extras.js', 'js/views/scan.js', 'js/views/paste.js', 'js/views/assets.js', 'js/views/hse.js', 'js/views/letters.js', 'js/views/ai-plus.js', 'js/views/ai-cloud.js', 'js/views/guide.js', 'js/views/reports.js', 'js/views/concrete.js', 'js/views/orders.js', 'js/views/todos.js', 'js/views/forms.js', 'js/views/settings.js', 'js/views/palette.js', 'js/views/projpanel.js', 'js/views/buy.js', 'js/access.js', 'js/app.js',
 ];
 
 self.addEventListener('install', (e) => {

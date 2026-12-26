@@ -49,6 +49,6 @@
   SS.actions['form.open'] = (el) => {
     const f = FORMS.find((x) => x.id === el.dataset.id), pid = C.active() !== 'all' ? C.active() : '';
     ui.form({ title: f.t, values: { projectId: pid, date: U.today(), auto: true }, fields: f.fields(), submit: 'PDF / Yazdır', wide: true,
-      onSubmit(v) { SS.exp.print(f.build(v)); SS.D.reports.unshift({ id: U.id('r'), title: f.t, project: v.projectId ? ui.projectName(v.projectId) : '', fmt: 'pdf', date: U.today(), at: new Date().toISOString() }); SS.store.save(); return true; } });
+      onSubmit(v) { SS.exp.print(f.build(v)); if (SS.can.write('reports')) SS.D.reports.unshift({ id: U.id('r'), title: f.t, project: v.projectId ? ui.projectName(v.projectId) : '', fmt: 'pdf', date: U.today(), at: new Date().toISOString() }); SS.store.save(); return true; } });
   };
 })();

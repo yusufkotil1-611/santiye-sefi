@@ -22,10 +22,12 @@
   SS.views.docs = {
     title: 'Belge & İzin',
     render() {
-      const s = V(), cs = C.certList(), bad = cs.filter((c) => C.certStatus(c) === 'bad').length, warn = cs.filter((c) => C.certStatus(c) === 'warn').length, miss = C.certMissing().length, rq = C.leaveList().filter((l) => l.status === 'Talep').length, t = U.today(), off = C.leaveList().filter((l) => l.status === 'Onaylandı' && l.from <= t && l.to >= t).length, lv = s.tab !== 'matrix';
+      if (!SS.can.read('certs')) return `<div class="page">${ui.head({ title: 'Taşeron Evrakı', sub: 'Taşeronların aylık belgeleri geldi mi?' })}${SS.subdocs.tab()}</div>`;
+      const s = V(), subs = SS.can.read('firmDocs'); if (!subs && s.tab === 'subs') s.tab = 'matrix';
+      const cs = C.certList(), bad = cs.filter((c) => C.certStatus(c) === 'bad').length, warn = cs.filter((c) => C.certStatus(c) === 'warn').length, miss = C.certMissing().length, rq = C.leaveList().filter((l) => l.status === 'Talep').length, t = U.today(), off = C.leaveList().filter((l) => l.status === 'Onaylandı' && l.from <= t && l.to >= t).length, lv = s.tab !== 'matrix';
       return `<div class="page">${ui.head({ title: 'Belge & İzin', sub: 'Kimin belgesi eksik, kimin izni var?', actions: `${SS.exp.menu(lv ? 'leaves' : 'certs')}<button class="btn ${lv ? 'primary' : ''}" data-action="leave.new">${I('sun')}İzin Ekle</button><button class="btn ${lv ? '' : 'primary'}" data-action="cert.new">${I('plus')}Belge Ekle</button>` })}
         <div class="grid g-4 kpis">${ui.kpi({ label: 'Süresi dolan', value: bad, fmt: 'num', icon: 'alert', tone: bad ? 'bad' : 'ok', sub: 'yenilenmeli' })}${ui.kpi({ label: '30 gün içinde biten', value: warn, fmt: 'num', icon: 'clock', tone: warn ? 'warn' : 'ok', sub: 'randevu alın' })}${ui.kpi({ label: 'Eksik zorunlu', value: miss, fmt: 'num', icon: 'badge', tone: miss ? 'warn' : 'ok', sub: 'hiç girilmemiş' })}${ui.kpi({ label: 'Bugün izinli', value: off, fmt: 'num', icon: 'sun', tone: 'info', sub: rq ? `${rq} talep onay bekliyor` : 'onaylı izin' })}</div>
-        ${ui.tabs('docs', 'tab', [['matrix', 'Belge matrisi'], ['leaves', 'İzinler', rq || null], ['rights', 'Yıllık izin hakları'], ['subs', 'Taşeron evrakı', SS.subdocs.count() || null]], s.tab)}
+        ${ui.tabs('docs', 'tab', [['matrix', 'Belge matrisi'], ['leaves', 'İzinler', rq || null], ['rights', 'Yıllık izin hakları'], ...(subs ? [['subs', 'Taşeron evrakı', SS.subdocs.count() || null]] : [])], s.tab)}
         ${s.tab === 'subs' ? SS.subdocs.tab() : s.tab === 'rights' ? rights() : ui.toolbar({ view: 'docs', ph: 'Personel ara…', upd: 'docs-b', filters: s.tab === 'leaves' ? [{ k: 'ls', label: 'Durum', opts: [['', 'Tümü'], ...Object.keys(LT)] }] : [] }) + ui.region('docs-b', s.tab === 'leaves' ? leaves : matrix)}</div>`;
     },
   };

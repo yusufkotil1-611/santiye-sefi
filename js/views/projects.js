@@ -77,7 +77,7 @@
         <div class="row between"><span class="badge ${s[1]}">${s[0]}</span>${C.active() === p.id ? `<span class="badge brand">${I('check')}Seçili şantiye</span>` : ''}</div>
         <div><h3>${esc(p.name)}</h3><div class="loc">${I('pin')}${esc(p.location)}</div></div>
         ${pbar(pg, p.status === 'active' ? pl : null)}
-        <div class="pstats"><div><small>Bütçe</small><b>${U.compact(p.totalBudget)}</b></div><div><small>Harcanan</small><b>${U.compact(sp)}</b></div><div><small>Bitiş</small><b>${U.fmtDate(p.end).slice(0, 5)}.${p.end.slice(2, 4)}</b></div></div>
+        <div class="pstats">${SS.can.read('expenses') ? `<div><small>Bütçe</small><b>${U.compact(p.totalBudget)}</b></div><div><small>Harcanan</small><b>${U.compact(sp)}</b></div>` : ''}<div><small>Bitiş</small><b>${U.fmtDate(p.end).slice(0, 5)}.${p.end.slice(2, 4)}</b></div></div>
         <div class="row"><button class="btn sm ${C.active() === p.id ? 'soft' : ''}" data-action="proj.select" data-id="${p.id}">${I('eye')}${C.active() === p.id ? 'Seçili' : 'Bu şantiyeyi seç'}</button><button class="btn sm ghost" data-action="proj.edit" data-id="${p.id}">${I('edit')}Düzenle</button></div></article>`;
     }).join('')}</div>`;
   }
@@ -117,13 +117,14 @@
   }
   function detail(id) {
     const p = C.proj(id); if (!p) return `<div class="page">${ui.empty('building', 'Şantiye bulunamadı', '', '<a class="btn" href="#/projects">Projelere dön</a>')}</div>`;
-    const st = ui.vs('projdetail', { tab: 'genel' }), pg = C.progress(p), pl = C.planned(p), s = ST[p.status];
+    const money = SS.can.read('expenses'), st = ui.vs('projdetail', { tab: 'genel' }); if (!money && ['genel', 'sgk'].includes(st.tab)) st.tab = 'bloklar';
+    const pg = C.progress(p), pl = C.planned(p), s = ST[p.status];
     const nT = SS.D.tasks.filter((t) => t.projectId === id && t.progress < 100).length;
     return `<div class="page"><a class="back" href="#/projects">${I('chevR')} Projeler</a>
       <div class="card ph"><div class="ph-t"><span class="badge ${s[1]}">${s[0]}</span><h2>${esc(p.name)}</h2><div class="ph-meta"><span>${I('pin')}${esc(p.location)}</span><span>${I('calendar')}${U.fmtDate(p.start)} → ${U.fmtDate(p.end)}</span><span>${I('building')}${U.num(p.area)} m²</span><span>${I('user')}${esc(p.owner || '—')}</span></div>
         <div class="row wrap" style="margin-top:14px"><button class="btn ${C.active() === id ? 'soft' : 'primary'}" data-action="proj.select" data-id="${id}">${I('eye')}${C.active() === id ? 'Seçili şantiye' : 'Bu şantiyeyi seç'}</button><button class="btn" data-action="proj.edit" data-id="${id}">${I('edit')}Düzenle</button></div></div>
         ${G.ring(pg, { size: 128, stroke: 13, sub: `plan %${U.num(pl)}` })}</div>
-      ${ui.tabs('projdetail', 'tab', [['genel', 'Genel Bakış'], ['bloklar', 'Blok & Kat İlerlemesi'], ['isler', 'İş Kalemleri', nT], ['sgk', 'SGK işçilik']], st.tab)}
+      ${ui.tabs('projdetail', 'tab', [['genel', 'Genel Bakış'], ['bloklar', 'Blok & Kat İlerlemesi'], ['isler', 'İş Kalemleri', nT], ['sgk', 'SGK işçilik']].filter(([k]) => money || !['genel', 'sgk'].includes(k)), st.tab)}
       ${st.tab === 'genel' ? overview(p) : st.tab === 'bloklar' ? blocksView(p) : st.tab === 'sgk' ? SS.labor.tab(p) : taskTable(p)}</div>`;
   }
 

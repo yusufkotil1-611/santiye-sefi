@@ -76,7 +76,7 @@
         { name: 'qty', label: 'Miktar', type: 'number', required: true, min: 0.001, step: 'any', hint: '<span data-unit-hint></span>' },
         ...(giris ? [{ name: 'waybill', label: 'İrsaliye no', half: true, placeholder: 'İRS-0000' }, { name: 'firmId', label: 'Tedarikçi', type: 'select', options: ui.firmOpts(['Tedarikçi', 'Taşeron']) }, { name: 'price', label: 'Birim fiyat (₺)', type: 'money', min: 0 }]
           : [{ name: 'area', label: 'Kullanım alanı', type: 'select', options: SS.C.areas }, { name: 'note', label: 'Not', placeholder: 'ör. B Blok 3. kat döşeme' }]),
-        ...(giris && !mv ? [{ name: 'alsoExp', type: 'check', label: 'Harcama', text: 'Harcamalara da işle (vadeli, 30 gün)' }] : []),
+        ...(giris && !mv && SS.can.write('expenses') ? [{ name: 'alsoExp', type: 'check', label: 'Harcama', text: 'Harcamalara da işle (vadeli, 30 gün)' }] : []),
       ],
       onInput(v, a) {
         const m = mat(v.materialId), h = a.el.querySelector('[data-unit-hint]'); if (!m || !h) return;

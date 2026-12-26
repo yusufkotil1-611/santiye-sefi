@@ -4,7 +4,7 @@
 
   SS.views.settings = {
     title: 'Ayarlar & Yedek',
-    mount(el) { if (SS.history) SS.history.panel(el.querySelector('#histBox')); },
+    mount(el) { const h = el.querySelector('#histBox'); if (SS.history && h) SS.history.panel(h); },
     render() {
       const c = SS.cfg, n = SS.store.COLLS.reduce((t, k) => t + SS.D[k].length, 0), cloud = !!(SS.cloud && SS.cloud.enabled), push = !!(SS.push && SS.push.configured()), ai = SS.aiCloud && SS.aiCloud.on() ? SS.aiCloud.state || {} : null;
       const f = (label, key, type = 'text', extra = '') => `<div class="fld"><label>${label}</label><input class="input" type="${type}" data-cfg="${key}" value="${esc(c[key])}" ${extra}></div>`;
@@ -27,9 +27,10 @@
           <label class="check"><input type="checkbox" data-cfg="wxOn" ${c.wxOn ? 'checked' : ''}><span>Hava durumunu etkinleştir</span></label>
           ${f('Varsayılan yer adı (şantiyede konum yoksa)', 'city', 'text', 'placeholder="ör. Sakarya"')}
           <div class="row wrap"><button class="btn" data-action="wx.refresh">${I('refresh')}Şimdi güncelle</button>${c.wxOn ? `<button class="btn danger-ghost" data-action="wx.off">${I('trash')}Kapat ve önbelleği temizle</button>` : ''}</div></div>
-        <div class="card pad stack"><h3>Yedekleme</h3><p class="muted">${cloud ? `Verileriniz firmanızın bulutunda saklanır ve cihazlarınızla eşitlenir (${U.num(n)} kayıt). Yine de dışa aktarmak için yedek indirebilirsiniz.` : `Tüm kayıtlar bu cihazın tarayıcısında saklanır (${U.num(n)} kayıt). Düzenli olarak yedek alın; yedeği başka cihaza yükleyebilirsiniz.`}</p>${c.lastBackup ? `<p class="sub">Son yedek: ${U.fmtDate(c.lastBackup)}</p>` : cloud ? '' : '<p class="sub wrn">Henüz yedek almadınız.</p>'}
-          <div class="row wrap"><button class="btn primary" data-action="set.backup">${I('download')}Yedek indir (.json)</button><button class="btn" data-action="set.restore">${I('upload')}Yedekten geri yükle</button></div></div>
-        <div class="card pad stack"><div class="row between"><h3>Sürüm Geçmişi</h3><button class="btn sm" data-action="hist.snap">${I('download')}Şimdi kaydet</button></div><p class="muted">Kayıtlarınızın kopyası birkaç saatte bir bu cihazda otomatik saklanır. Yanlışlıkla silinen ya da bozulan bir şey olursa önceki bir ana dönebilirsiniz. Fotoğraf ve belgeler kendi deposunda durur.</p><div id="histBox"><p class="sub">Yükleniyor…</p></div></div>
+        ${SS.can.manage() ? `<div class="card pad stack"><h3>Yedekleme</h3><p class="muted">${cloud ? `Verileriniz firmanızın bulutunda saklanır ve cihazlarınızla eşitlenir (${U.num(n)} kayıt). Yine de dışa aktarmak için yedek indirebilirsiniz.` : `Tüm kayıtlar bu cihazın tarayıcısında saklanır (${U.num(n)} kayıt). Düzenli olarak yedek alın; yedeği başka cihaza yükleyebilirsiniz.`}</p>${c.lastBackup ? `<p class="sub">Son yedek: ${U.fmtDate(c.lastBackup)}</p>` : cloud ? '' : '<p class="sub wrn">Henüz yedek almadınız.</p>'}
+          <div class="row wrap"><button class="btn primary" data-action="set.backup">${I('download')}Yedek indir (.json)</button><button class="btn" data-action="set.restore">${I('upload')}Yedekten geri yükle</button></div></div>` : ''}
+        ${SS.can.manage() ? `<div class="card pad stack"><div class="row between"><h3>Sürüm Geçmişi</h3><button class="btn sm" data-action="hist.snap">${I('download')}Şimdi kaydet</button></div><p class="muted">Kayıtlarınızın kopyası birkaç saatte bir bu cihazda otomatik saklanır. Yanlışlıkla silinen ya da bozulan bir şey olursa önceki bir ana dönebilirsiniz. Fotoğraf ve belgeler kendi deposunda durur.</p><div id="histBox"><p class="sub">Yükleniyor…</p></div></div>
+` : ''}
         <div class="card pad stack"><h3>Veri Yönetimi</h3>${cloud ? '<p class="muted">Bulut kipinde veriler firmadaki herkesle ortaktır; bu yüzden "tüm verileri sil" kapalıdır. Bu cihazdaki yerel kopyayı temizlemek için Hesap & Lisans ekranından çıkış yapın.</p>' : '<p class="muted">Tüm kayıtları silip sıfırdan başlamak için kullanın. Kayıtlar silinmeden önce sürüm geçmişine kaydedilir; fotoğraf ve belgeler ise kalıcı olarak silinir, önce yedek alın.</p>'}
           <div class="row wrap">${SS.store.hasDemo() ? `<button class="btn" data-action="set.cleandemo">${I('trash')}Eski örnek verileri kaldır</button>` : ''}${cloud ? `<a class="btn" href="#/account">${I('users')}Hesap & Lisans</a>` : `<button class="btn danger-ghost" data-action="set.wipe">${I('trash')}Tüm verileri sil</button>`}</div></div>
       </div>

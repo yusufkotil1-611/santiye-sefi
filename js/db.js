@@ -4,6 +4,9 @@
   const KEY = 'santiyesefi.v1';
   const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters', 'extras', 'firmDocs'];
 
+  /* Görev kısıtı: js/access.js gerçek kuralı koyar; hesapsız kullanımda her şey açık */
+  const yes = () => true; SS.can = { role: () => null, manage: yes, read: yes, write: yes, page: yes, action: yes };
+
   const S = (SS.store = {
     data: null,
     COLLS,

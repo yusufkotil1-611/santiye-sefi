@@ -26,7 +26,7 @@
   `);
 
   const S = () => ui.vs('workforce', { tab: 'day', date: U.today(), month: U.monthKey(U.today()), q: '', role: '', mview: 'sum' });
-  const dow = (d) => U.dayName(d);
+  const dow = (d) => U.dayName(d), pays = () => SS.can.read('payrolls'), marks = () => SS.can.write('attendance') || SS.can.role() === 'viewer';   // ücret: şef görmez · günlük puantaj: muhasebe görmez
 
   /* ---------------- günlük puantaj ---------------- */
   function dayBody() {
@@ -36,12 +36,12 @@
     const cost = U.sum(all, (w) => w.wage * C.attMult(day[w.id]));
     const counts = Object.fromEntries(SS.C.attOrder.map((c) => [c, all.filter((w) => day[w.id] === c).length]));
     const groups = SS.C.roles.map((r) => [r, ws.filter((w) => w.role === r)]).filter(([, l]) => l.length);
-    return `<div class="card"><div class="wsum"><div><small>Sahada</small><b>${heads} kişi</b></div><div><small>İşaretlenen</small><b>${marked}/${all.length}</b></div><div><small>Günlük maliyet</small><b>${U.money(cost)}</b></div>
+    return `<div class="card"><div class="wsum"><div><small>Sahada</small><b>${heads} kişi</b></div><div><small>İşaretlenen</small><b>${marked}/${all.length}</b></div>${pays() ? `<div><small>Günlük maliyet</small><b>${U.money(cost)}</b></div>` : ''}
       ${SS.C.attOrder.map((c) => `<div><small>${ATT[c].label}</small><b>${counts[c]}</b></div>`).join('')}<span class="grow"></span>
       <button class="btn sm" data-action="att.fill">${I('check')}Boşları Tam Gün yap</button><button class="btn sm ghost" data-action="att.clear">${I('trash')}Günü temizle</button></div>
       <div class="bar" style="margin:0 18px 8px"><i class="${marked === all.length ? 'ok' : 'brand'}" style="width:${all.length ? (marked / all.length) * 100 : 0}%"></i></div>
-      ${groups.length ? groups.map(([r, list]) => `<div class="wgroup"><div class="wgroup-h"><span>${r} (${list.length})</span><span>${U.money(U.sum(list, (w) => w.wage * C.attMult(day[w.id])))}</span></div>
-        ${list.map((w) => `<div class="wrow"><div class="wi">${ui.avatar(w.name, w.name.length)}<div><b>${esc(w.name)}</b><small>${w.role === 'Taşeron Ekibi' ? `${w.headcount} kişilik ekip · ` : ''}${U.money(w.wage)}/gün${w.note ? ' · ' + esc(w.note) : ''}</small></div></div>
+      ${groups.length ? groups.map(([r, list]) => `<div class="wgroup"><div class="wgroup-h"><span>${r} (${list.length})</span><span>${pays() ? U.money(U.sum(list, (w) => w.wage * C.attMult(day[w.id]))) : ''}</span></div>
+        ${list.map((w) => `<div class="wrow"><div class="wi">${ui.avatar(w.name, w.name.length)}<div><b>${esc(w.name)}</b><small>${w.role === 'Taşeron Ekibi' ? `${w.headcount} kişilik ekip · ` : ''}${[pays() && `${U.money(w.wage)}/gün`, w.note && esc(w.note)].filter(Boolean).join(' · ')}</small></div></div>
           <div class="att">${SS.C.attOrder.map((c) => `<button class="ab ab-${c} ${day[w.id] === c ? 'on' : ''}" data-action="att.set" data-w="${w.id}" data-code="${c}" aria-pressed="${day[w.id] === c}" aria-label="${esc(w.name)} ${ATT[c].label}">${ATT[c].short}<span>${ATT[c].label.replace(' Gün', '').replace('Fazla Mesai', 'F.Mesai')}</span></button>`).join('')}</div></div>`).join('')}</div>`).join('') : ui.empty('users', 'Personel bulunamadı', 'Personel listesine çalışan ekleyin.', `<button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>`)}</div>`;
   }
   function dayView() {
@@ -111,7 +111,7 @@
       ${ui.region('wk-body', () => `<div class="card">${ui.table({ rows: C.scope('workers').filter((w) => (!ui.vs('workforce').wrole || w.role === ui.vs('workforce').wrole) && U.match(ui.vs('workforce').wq, w.name, w.role, w.phone)).sort((a, b) => SS.C.roles.indexOf(a.role) - SS.C.roles.indexOf(b.role)), empty: 'Personel bulunamadı', cols: [
         { h: 'Personel', c: (w) => `<div class="firm-av" style="display:flex;gap:12px;align-items:center">${ui.avatar(w.name, w.name.length)}<div><div class="t-main">${esc(w.name)}</div><div class="t-sub">${esc(w.phone || '—')}</div></div></div>` },
         { h: 'Görev', c: (w) => `${ui.badge(w.role, w.role === 'Taşeron Ekibi' ? 'brand' : w.role === 'Usta' ? 'info' : 'muted')}${w.headcount > 1 ? ` <span class="sub">${w.headcount} kişi</span>` : ''}` },
-        { h: 'Günlük yevmiye', cls: 'num', c: (w) => U.money(w.wage) }, { h: 'Şantiye', c: (w) => `<span class="sub">${esc(ui.projectName(w.projectId))}</span>` },
+        ...(pays() ? [{ h: 'Günlük yevmiye', cls: 'num', c: (w) => U.money(w.wage) }] : []), { h: 'Şantiye', c: (w) => `<span class="sub">${esc(ui.projectName(w.projectId))}</span>` },
         { h: 'Başlangıç', c: (w) => U.fmtDate(w.start) }, { h: 'Durum', c: (w) => (w.active === false ? ui.badge('Pasif', 'muted') : ui.badge('Aktif', 'ok')) },
         { h: '', act: true, c: (w) => `<button class="btn sm ghost" data-action="wk.edit" data-id="${w.id}">${I('edit')}Düzenle</button>` }] })}</div>`)}`;
   }
@@ -119,11 +119,11 @@
     const act = C.active(), pid = w ? w.projectId : act !== 'all' ? act : (SS.D.projects.find((p) => p.status === 'active') || SS.D.projects[0]).id;
     ui.form({
       title: w ? 'Personeli Düzenle' : 'Yeni Personel', values: w || { role: 'Düz İşçi', projectId: pid, headcount: 1, active: true, start: U.today(), wage: 2200 },
-      fields: [{ name: 'name', label: 'Ad soyad / ekip adı', required: true }, { name: 'role', label: 'Görev', type: 'select', options: SS.C.roles }, { name: 'wage', label: 'Günlük yevmiye (₺)', type: 'money', required: true, min: 1 },
+      fields: [{ name: 'name', label: 'Ad soyad / ekip adı', required: true }, { name: 'role', label: 'Görev', type: 'select', options: SS.C.roles }, ...(pays() ? [{ name: 'wage', label: 'Günlük yevmiye (₺)', type: 'money', required: true, min: 1 }] : [{ type: 'html', html: '<p class="sub">Yevmiyeyi muhasebe ya da yönetici girer.</p>' }]),
         { name: 'headcount', label: 'Kişi sayısı', type: 'number', min: 1, step: 1, hint: 'Ekipler için ekipteki kişi sayısı' }, { name: 'phone', label: 'Telefon', type: 'tel' },
         { name: 'projectId', label: 'Şantiye', type: 'select', options: ui.projOpts(), required: true }, { name: 'start', label: 'İşe başlama', type: 'date' }, { name: 'note', label: 'Not / uzmanlık', half: true }, { name: 'active', type: 'check', label: 'Aktif', text: 'Aktif çalışan (puantaja dahil)' }],
       danger: w ? { label: 'Sil', onClick: async (a) => { if (await ui.confirm({ title: 'Personel silinsin mi?', text: `${esc(w.name)} listeden kaldırılır. Geçmiş puantaj kayıtları arşivde kalır; kişiyi puantajdan çıkarmak için "Aktif" kutusunu kaldırmanız yeterlidir.` })) { SS.store.del('workers', w.id); a.close(); ui.rerender(); } } } : null,
-      onSubmit(v) { const d = { name: v.name, role: v.role, wage: v.wage, headcount: v.headcount || 1, phone: v.phone, projectId: v.projectId, start: v.start, note: v.note, active: v.active }; if (w) SS.store.upd('workers', w.id, d); else SS.store.add('workers', d, 'w'); ui.rerender(); ui.toast('Personel kaydedildi'); },
+      onSubmit(v) { const d = { name: v.name, role: v.role, ...(pays() ? { wage: v.wage } : w ? {} : { wage: 0 }), headcount: v.headcount || 1, phone: v.phone, projectId: v.projectId, start: v.start, note: v.note, active: v.active }; if (w) SS.store.upd('workers', w.id, d); else SS.store.add('workers', d, 'w'); ui.rerender(); ui.toast('Personel kaydedildi'); },
     });
   }
   SS.actions['wk.new'] = () => wkForm(null);
@@ -132,9 +132,9 @@
   SS.views.workforce = {
     title: 'Personel & Puantaj',
     render() {
-      const s = S();
-      return `<div class="page">${ui.head({ title: 'Personel & Puantaj', sub: 'Tek dokunuşla günlük puantaj · ay sonunda otomatik hakediş-maaş hesabı', actions: `${SS.exp.menu('payroll', 'Puantaj Cetveli')}<button class="btn" data-action="paste.open" data-kind="workers">${I('sheet')}Excel'den</button><button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>` })}
-        ${ui.tabs('workforce', 'tab', [['day', 'Günlük Puantaj'], ['month', 'Aylık Cetvel & Hakediş'], ['list', 'Personel Listesi', C.scope('workers').length]], s.tab)}
+      const s = S(); if (s.tab === 'month' && !pays()) s.tab = 'day'; if (s.tab === 'day' && !marks()) s.tab = 'month';
+      return `<div class="page">${ui.head({ title: 'Personel & Puantaj', sub: pays() ? 'Tek dokunuşla günlük puantaj · ay sonunda otomatik hakediş-maaş hesabı' : 'Tek dokunuşla günlük puantaj', actions: `${pays() ? SS.exp.menu('payroll', 'Puantaj Cetveli') : ''}<button class="btn" data-action="paste.open" data-kind="workers">${I('sheet')}Excel'den</button><button class="btn primary" data-action="wk.new">${I('plus')}Personel Ekle</button>` })}
+        ${ui.tabs('workforce', 'tab', [['day', 'Günlük Puantaj'], ['month', 'Aylık Cetvel & Hakediş'], ['list', 'Personel Listesi', C.scope('workers').length]].filter(([k]) => (k !== 'month' || pays()) && (k !== 'day' || marks())), s.tab)}
         ${s.tab === 'month' ? monthView() : s.tab === 'list' ? listView() : dayView()}</div>`;
     },
   };

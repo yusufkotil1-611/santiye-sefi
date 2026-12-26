@@ -123,7 +123,8 @@
   };
 
   function review({ v: x, photo, file }, count, next) {
-    const isF = x.kind !== 'irsaliye', has = !!(x.lines && x.lines.length), known = C.firmByVkn(x.vkn) || (x.seller ? SS.D.firms.find((f) => !f.taxNo && U.norm(f.name) === U.norm(x.seller)) : null), last = known && C.firmLast(known.id);
+    const stk = SS.can.write('movements'); if (x.kind === 'irsaliye' && !stk) { ui.toast('İrsaliyeyi stoğa şantiye şefi ya da yönetici işler', 'info'); if (next) next(); return; }
+    const isF = x.kind !== 'irsaliye', has = stk && !!(x.lines && x.lines.length), known = C.firmByVkn(x.vkn) || (x.seller ? SS.D.firms.find((f) => !f.taxNo && U.norm(f.name) === U.norm(x.seller)) : null), last = known && C.firmLast(known.id);
     const waybills = isF ? x.waybills || [] : [x.no], inDone = waybills.length && SS.D.movements.some((m) => m.type === 'giris' && m.waybill && waybills.includes(m.waybill)), warns = isF ? C.invWarn(x) : [];
     if (inDone) warns.push(['info', isF ? 'Bu faturanın irsaliyesi daha önce stoğa girilmiş. Aynı malzeme ikinci kez eklenmesin diye stok girişi kapalı geldi.' : 'Bu irsaliyenin stok girişi zaten yapılmış.']);
     if (!isF && !has) warns.push(['info', 'İrsaliyenin karekodunda malzeme satırları yoktur. İrsaliye no, tarih ve firma hazır; malzeme ve miktarı siz seçeceksiniz. XML dosyasını okutursanız satırlar da gelir.']);
@@ -179,7 +180,7 @@
           if (o) { if (r.qty >= o.qty * 0.999) { o.status = 'Teslim'; o.deliveredDate = v.date; doneOrders.push(o.no); } else shorts.push(`${m.name}: ${n3(o.qty)} ${o.unit} sipariş, ${n3(r.qty)} geldi`); }
         });
         /* İrsaliyesi önce girilmiş fatura: stok tekrar artmaz, yalnızca o girişlerin fiyatı faturadakiyle güncellenir */
-        let nPr = 0; if (isF && inDone) x.lines.forEach((l) => { const m = C.matchMat(l.name, v.projectId), mv = m && SS.D.movements.find((q) => q.type === 'giris' && q.materialId === m.id && waybills.includes(q.waybill)); if (!mv || !(l.sum > 0) || !(mv.qty > 0)) return; mv.price = U.round2(l.sum / (C.convQty(l.qty, l.unit, m.unit) || mv.qty)); mv.expenseId = exp.id; m.price = mv.price; nPr++; });
+        let nPr = 0; if (isF && inDone && stk) (x.lines || []).forEach((l) => { const m = C.matchMat(l.name, v.projectId), mv = m && SS.D.movements.find((q) => q.type === 'giris' && q.materialId === m.id && waybills.includes(q.waybill)); if (!mv || !(l.sum > 0) || !(mv.qty > 0)) return; mv.price = U.round2(l.sum / (C.convQty(l.qty, l.unit, m.unit) || mv.qty)); mv.expenseId = exp.id; m.price = mv.price; nPr++; });
         if (v.remind && shorts.length) SS.store.add('todos', { title: `Eksik teslim: ${x.no} irsaliyesine itiraz edin`, note: shorts.join('\n'), due: U.addDays(x.date || v.date, 7), projectId: v.projectId, priority: 'Yüksek', status: 'Açık', created: U.today(), assignee: '' }, 'k');
         SS.store.save(); ui.rerender();
         ui.toast([isF && `Fatura kaydedildi · ${U.money(v.amount)}`, nIn && `${nIn} malzeme stoğa girdi`, nPr && `${nPr} malzemenin fiyatı güncellendi`, doneOrders.length && `${doneOrders.length} sipariş teslim alındı`].filter(Boolean).join(' · '));

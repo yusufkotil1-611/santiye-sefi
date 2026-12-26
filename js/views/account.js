@@ -9,7 +9,7 @@
   const cfg = window.SS_CONFIG || {};
 
   const ROLE = { owner: 'Sahip', admin: 'Yönetici', chief: 'Şantiye Şefi', accountant: 'Muhasebe', viewer: 'İzleyici' };
-  const ROLE_HINT = { admin: 'Her şeyi yönetir, ekip ekler', chief: 'Finans + saha kayıtları', accountant: 'Yalnızca finans kayıtları', viewer: 'Yalnızca görüntüler (terminal sayılmaz)' };
+  const ROLE_HINT = { admin: 'Her şeyi yönetir, ekip ekler', chief: 'Saha: puantaj, stok, defter, beton, İSG, makine. Parasal bölümleri görmez', accountant: 'Para: harcama, kasa, hakediş, satış, maaş. Saha bölümlerini görmez', viewer: 'Her şeyi görür, hiçbir şeyi değiştiremez. Kişi sınırına sayılmaz' };
   const COLL = { projects: 'Şantiye', tasks: 'Görev', firms: 'Firma', expenses: 'Harcama', contracts: 'Sözleşme', hakedis: 'Hakediş', customers: 'Müşteri', units: 'Daire', workers: 'Personel', advances: 'Avans', payrolls: 'Bordro', materials: 'Malzeme', movements: 'Stok hareketi', drawings: 'Çizim', diary: 'Defter kaydı', safety: 'İSG kaydı', punch: 'Eksik/kusur', machines: 'Makine', machineLogs: 'Makine kaydı', reports: 'Rapor', concrete: 'Beton kaydı', orders: 'Satın alma', todos: 'Görev', meetings: 'Toplantı', appts: 'Randevu', leads: 'Aday müşteri', tickets: 'Servis talebi', quotes: 'Teklif', bids: 'Teklif karşılaştırma', cash: 'Kasa hareketi', cheques: 'Çek/senet', recurring: 'Sabit gider', visits: 'Kapı kaydı', certs: 'Personel belgesi', leaves: 'İzin', assets: 'Demirbaş', custody: 'Zimmet', risks: 'Risk kaydı', incidents: 'Olay kaydı', talks: 'İşbaşı konuşması', letters: 'Evrak', extras: 'Ek iş', firmDocs: 'Taşeron evrakı', attendance: 'Puantaj', settings: 'Firma ayarları' };
 
   SS.css(`
@@ -31,10 +31,12 @@
   .acct-code{font:600 13px/1.5 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;padding:12px;border-radius:12px;background:var(--surface-2);border:1px dashed var(--line);user-select:all}
   `);
 
+  const PLANS = 'https://e-sefim.shop/satis/fiyatlar.html';
   const dt = (iso) => (iso ? U.fmtDate(String(iso).slice(0, 10)) : '—');
   const daysLeft = (iso) => Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 86400000));
   const mb = (b) => U.num(Number(b) / 1048576, Number(b) < 10485760 ? 1 : 0) + ' MB';
   const wlShell = (html) => { document.getElementById('app').innerHTML = `<div class="wl"><div class="wl-card">${SS.welcome.art()}<div class="wl-body"><div class="wl-step">${html}</div></div></div></div>`; };
+  const invLine = (v) => `<b>${esc(v.workspace_name)}</b> sizi <b>${esc(ROLE[v.role] || v.role)}</b> olarak davet etti.`;
   const errBox = () => '<div class="wl-err" id="acErr" role="alert" hidden></div>';
   const showErr = (m) => { const e = $('#acErr'); if (e) { e.textContent = m || ''; e.hidden = !m; } };
   const legal = () => {
@@ -57,12 +59,12 @@
 
     function draw() {
       if (mode === 'login') {
-        wlShell(`<div><h1>E-Sefim</h1><p style="margin-top:6px">Hesabınıza giriş yapın</p></div>
+        wlShell(`${pre.invite ? `<div><h1>Ekibe katılın</h1><p style="margin-top:6px">${invLine(pre.invite)} Katılmak için hesabınıza giriş yapın.</p></div>` : '<div><h1>E-Sefim</h1><p style="margin-top:6px">Hesabınıza giriş yapın</p></div>'}
           <input class="wl-in sm" id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="E-posta adresi" value="${esc(email)}" aria-label="E-posta">
           <input class="wl-in sm" id="acPw" type="password" autocomplete="current-password" placeholder="Şifre" aria-label="Şifre">
           ${errBox()}${pre.notice ? `<div class="wl-info">${esc(pre.notice)}</div>` : ''}
-          <button class="btn primary block" id="acGo">Giriş yap</button>
-          <div class="wl-foot"><button class="wl-skip" id="acForgot">Şifremi unuttum</button><button class="wl-skip" id="acSignup"><b>Hesap oluştur</b> · 14 gün ücretsiz</button></div>`);
+          <button class="btn primary block" id="acGo">${pre.invite ? 'Giriş yap ve katıl' : 'Giriş yap'}</button>
+          <div class="wl-foot"><button class="wl-skip" id="acForgot">Şifremi unuttum</button><button class="wl-skip" id="acSignup"><b>Hesap oluştur</b>${pre.invite ? '' : ' · 14 gün ücretsiz'}</button></div>`);
         const em = $('#acEmail'), pw = $('#acPw');
         const submit = () => guarded($('#acGo'), 'Giriş yapılıyor…', async () => {
           showErr(''); email = em.value.trim(); if (!email || !pw.value) return showErr('E-posta ve şifre gerekli');
@@ -74,14 +76,14 @@
         $('#acSignup').onclick = () => { email = em.value.trim(); go('signup'); };
         setTimeout(() => (email ? pw : em).focus(), 200);
       } else if (mode === 'signup') {
-        wlShell(`<div><h1>Hesap oluşturun</h1><p style="margin-top:6px">14 gün ücretsiz deneyin. Kart bilgisi istenmez.</p></div>
+        wlShell(`${pre.invite ? `<div><h1>Ekibe davet edildiniz</h1><p style="margin-top:6px">${invLine(pre.invite)} Katılmak için hesabınızı oluşturun, ücret ödemezsiniz.</p></div>` : '<div><h1>Hesap oluşturun</h1><p style="margin-top:6px">14 gün ücretsiz deneyin. Kart bilgisi istenmez.</p></div>'}
           <div class="wl-q" id="acQ">Bana ne ile hitap etmek istersiniz?</div>
           <input class="wl-in sm" id="acName" type="text" maxlength="30" autocomplete="nickname" placeholder="Adınız veya lakabınız" aria-labelledby="acQ" value="${esc(name)}">
           <input class="wl-in sm" id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="E-posta adresi" value="${esc(email)}" aria-label="E-posta">
           <input class="wl-in sm" id="acPw" type="password" autocomplete="new-password" placeholder="Şifre (en az 10 karakter)" aria-label="Şifre">
           <label class="check"><input type="checkbox" id="acTerms"><span class="wl-fine">${legal()}'ni okudum, kabul ediyorum.</span></label>
           ${errBox()}
-          <button class="btn primary block" id="acGo">Hesap oluştur</button>
+          <button class="btn primary block" id="acGo">${pre.invite ? 'Hesap oluştur ve katıl' : 'Hesap oluştur'}</button>
           <div class="wl-foot"><button class="wl-skip" id="acBack">Zaten hesabım var</button></div>`);
         $('#acGo').onclick = () => guarded($('#acGo'), 'Oluşturuluyor…', async () => {
           showErr(''); name = $('#acName').value.trim(); email = $('#acEmail').value.trim(); const pw = $('#acPw').value;
@@ -141,20 +143,31 @@
   /* =====================================================================
      Firma yok / firma seç / bağlantı gerekli
      ===================================================================== */
+  const NEW_WS = 'santiyesefi.newWs', markNew = (id) => { try { sessionStorage.setItem(NEW_WS, id); } catch (e) { /* */ } };
   A.noWorkspace = () => new Promise((resolve) => {
-    wlShell(`<div><h1>Firmanızı kurun</h1><p style="margin-top:6px">Şantiye verileriniz bir <b>firmaya</b> bağlıdır; ekibiniz aynı veriyi paylaşır. 14 gün ücretsiz deneme başlar; denemede sizinle birlikte 3 kişi çalışabilir.</p></div>
+    wlShell(`<div><h1>Firmanızı kurun</h1><p style="margin-top:6px">Şantiye verileriniz bir <b>firmaya</b> bağlıdır; ekibiniz aynı veriyi paylaşır. İlk firmanızda 14 gün ücretsiz deneme başlar; denemede sizinle birlikte 3 kişi çalışabilir.</p></div>
       <input class="wl-in sm" id="acFirm" type="text" maxlength="60" autocomplete="organization" placeholder="Firma adı" aria-label="Firma adı">
       ${errBox()}<button class="btn primary block" id="acGo">${I('building')}Firmayı oluştur</button>
-      <div class="wl-info">Bir iş arkadaşınız sizi davet ettiyse aşağıya <b>davet kodunu</b> yapıştırın.</div>
-      <input class="wl-in sm" id="acCode" type="text" autocomplete="off" autocapitalize="none" placeholder="Davet kodu" aria-label="Davet kodu">
-      <button class="btn block" id="acJoin">Davete katıl</button>
+      <div class="wl-info">Bir ekibe mi katılacaksınız? Firma kurmayın; size gönderilen <b>davet bağlantısına</b> dokunun. Bağlantınız yoksa yöneticinizden isteyin.</div>
       <div class="wl-foot"><button class="wl-skip" id="acOut">Çıkış yap</button></div>`);
     $('#acGo').onclick = () => guarded($('#acGo'), 'Oluşturuluyor…', async () => {
-      showErr(''); const id = await C().createWorkspace($('#acFirm').value.trim()); A.justCreated = id; resolve(id);
+      showErr(''); const id = await C().createWorkspace($('#acFirm').value.trim()); A.justCreated = id; markNew(id); resolve(id);
     });
-    $('#acJoin').onclick = () => guarded($('#acJoin'), 'Katılınıyor…', async () => { showErr(''); const id = await C().acceptInvite($('#acCode').value); resolve(id); });
     $('#acOut').onclick = async () => { await C().signOut(); location.reload(); };
     setTimeout(() => $('#acFirm').focus(), 200);
+  });
+
+  /* Davet: oturumu zaten açık olan kişiye sorulur (bağlantıya dokunmak kimseyi habersiz bir firmaya sokmasın) */
+  A.askJoin = (inv) => new Promise((resolve) => {
+    wlShell(`<div><h1>Ekibe davet edildiniz</h1><p style="margin-top:6px">${invLine(inv)}</p></div>
+      <div class="wl-info"><b>${esc((C().user && C().user.email) || '')}</b> hesabıyla katılacaksınız.</div>
+      <button class="btn primary block" id="acGo">Ekibe katıl</button>
+      <div class="wl-foot"><button class="wl-skip" id="acNo">Şimdi değil</button></div>`);
+    $('#acGo').onclick = () => resolve(true); $('#acNo').onclick = () => resolve(false);
+  });
+  A.inviteFailed = (why) => new Promise((resolve) => {
+    wlShell(`<div><h1>Davet kullanılamadı</h1><p style="margin-top:6px">${esc(why)}</p></div><button class="btn primary block" id="acGo">Devam et</button>`);
+    $('#acGo').onclick = () => resolve();
   });
 
   A.pickWorkspace = (list) => new Promise((resolve) => {
@@ -166,10 +179,10 @@
     $('#acOut').onclick = async () => { await C().signOut(); location.reload(); };
   });
 
-  A.needOnline = (msg) => new Promise((resolve) => {
+  A.needOnline = (msg, noOut) => new Promise((resolve) => {
     wlShell(`<div><h1>İnternet bağlantısı gerekli</h1><p style="margin-top:6px">${esc(msg)}</p></div>
-      <button class="btn primary block" id="acGo">Tekrar dene</button><div class="wl-foot"><button class="wl-skip" id="acOut">Çıkış yap</button></div>`);
-    $('#acGo').onclick = () => resolve(); $('#acOut').onclick = async () => { await C().signOut(); location.reload(); };
+      <button class="btn primary block" id="acGo">Tekrar dene</button>${noOut ? '' : '<div class="wl-foot"><button class="wl-skip" id="acOut">Çıkış yap</button></div>'}`);
+    $('#acGo').onclick = () => resolve(); if (!noOut) $('#acOut').onclick = async () => { await C().signOut(); location.reload(); };
   });
 
   /* =====================================================================
@@ -226,22 +239,44 @@
   /* =====================================================================
      Açılış: oturum → firma → bağlanış → eşitleme. Bitince uygulama normal açılır.
      ===================================================================== */
-  const PENDING_INVITE = 'santiyesefi.pendingInvite';
+  const PENDING_INVITE = 'santiyesefi.pendingInvite', INVITE_HASH = /^#\/davet\/([0-9a-f]{64})$/i;
+  const pendingInvite = (v) => { try { if (v === undefined) return sessionStorage.getItem(PENDING_INVITE); if (v) sessionStorage.setItem(PENDING_INVITE, v); else sessionStorage.removeItem(PENDING_INVITE); } catch (e) { /* */ } return null; };
+  /* Davet edilen kişinin anlayacağı dille (C.msg davet edene göre yazılmıştır) */
+  const INVITE_ERR = {
+    invite_invalid: 'Bu davet bağlantısı iptal edilmiş veya daha önce kullanılmış. Davet eden kişiden yeni bağlantı isteyin.',
+    invite_expired: 'Bu davet bağlantısının süresi dolmuş. Davet eden kişiden yeni bağlantı isteyin.',
+    already_member: 'Bu firmanın ekibinde zaten varsınız. Bağlantı, davet edeceğiniz kişi için hâlâ geçerli.',
+    terminal_limit: 'Firmanın kişi sınırı dolu. Davet eden kişiye haber verin.', viewer_limit: 'Firmanın izleyici sınırı dolu. Davet eden kişiye haber verin.',
+    license_readonly: 'Firmanın kullanım süresi dolduğu için şu an ekibe kişi eklenemiyor. Davet eden kişiye haber verin.',
+  };
+  const inviteErr = (e) => INVITE_ERR[e.message] || C().msg(e);
+  /* Uygulama açıkken aynı sekmede davet bağlantısına dokunulursa açılış akışı baştan çalışsın */
+  window.addEventListener('hashchange', () => { if (C() && C().enabled && INVITE_HASH.test(location.hash)) location.reload(); });
   A.boot = async () => {
     const c = C();
     let recovery = false;
     c.onAuth((ev) => { if (ev === 'PASSWORD_RECOVERY') recovery = true; });
-    /* E-postadaki davet bağlantısı (#/davet/<kod>): kod saklanır, adres çubuğundan silinir; giriş yapılınca otomatik kabul edilir */
-    const dm = /^#\/davet\/([0-9a-f]{64})$/i.exec(location.hash);
-    if (dm) { try { sessionStorage.setItem(PENDING_INVITE, dm[1]); } catch (e) { /* */ } history.replaceState(null, '', location.pathname + location.search); }
+    /* Davet bağlantısı (#/davet/<anahtar>): anahtar bu sekmede saklanır, adres çubuğundan silinir; kabul edilince ya da vazgeçilince unutulur */
+    const dm = INVITE_HASH.exec(location.hash);
+    if (dm) { pendingInvite(dm[1]); history.replaceState(null, '', location.pathname + location.search); }
     let { session } = await c.init();
     if (recovery) { await A.auth('recovery'); session = (await c.init()).session; }
-    while (!session) session = await A.auth('login');
+    let invite = null;
+    while (pendingInvite() && !invite) {
+      try { invite = await c.invitePreview(pendingInvite()); }
+      catch (e) {
+        if (e.offline) { await A.needOnline('Daveti açmak için internete bağlanın.', !session); continue; }
+        await A.inviteFailed(inviteErr(e)); pendingInvite(null);
+      }
+    }
+    const hadSession = !!session;
+    while (!session) session = await A.auth(invite ? 'signup' : 'login', { invite });
     c.user = session.user || c.user;
-    let pending = null; try { pending = sessionStorage.getItem(PENDING_INVITE); sessionStorage.removeItem(PENDING_INVITE); } catch (e) { /* */ }
-    if (pending) {
-      try { const id = await c.acceptInvite(pending); c.setActiveWs(id); A.notice = ['Davet kabul edildi, firmaya katıldınız', 'ok']; }
-      catch (e) { A.notice = [`Davet kabul edilemedi: ${c.msg(e)}`, 'bad']; }
+    if (invite && hadSession && !(await A.askJoin(invite))) { pendingInvite(null); invite = null; }
+    while (invite) {
+      try { const id = await c.acceptInvite(pendingInvite()); c.setActiveWs(id); A.notice = [`${invite.workspace_name} ekibine katıldınız`, 'ok']; }
+      catch (e) { if (e.offline) { await A.needOnline('Ekibe katılmak için internete bağlanın.'); continue; } await A.inviteFailed(inviteErr(e)); }
+      pendingInvite(null); invite = null;
     }
 
     let ws = null;
@@ -274,12 +309,18 @@
     if (fresh && A.justCreated === ws.workspace_id && !SS.cfg.company) SS.cfg.company = ws.name;   // firmayı kuran kişi için rapor başlığı
     if (c.user) try { localStorage.setItem(ownerKey, c.user.id); } catch (e) { /* */ }
     SS.store.flush();
-    A.ws = ws;
+    A.ws = ws; if (ws.role === 'owner') c.markTrial(ws.workspace_id);
     return c.startSync();
   };
 
   /* Kabuk çizildikten sonra: açılışta oluşan bildirimler (ör. davet sonucu) */
-  A.afterShell = () => { if (SS.push) SS.push.init(); if (SS.aiCloud) SS.aiCloud.load(); if (A.notice) { ui.toast(A.notice[0], A.notice[1]); A.notice = null; } };
+  A.afterShell = () => { if (SS.push) SS.push.init(); if (SS.aiCloud) SS.aiCloud.load(); if (A.notice) { ui.toast(A.notice[0], A.notice[1]); A.notice = null; } A.trialUsed(); };
+  /* Yeni kurulan firma denemesiz başladıysa (deneme daha önce kullanılmış) nedenini söyle */
+  A.trialUsed = () => {
+    let id = null; try { id = sessionStorage.getItem(NEW_WS); sessionStorage.removeItem(NEW_WS); } catch (e) { /* */ }
+    if (!A.ws || id !== A.ws.workspace_id || A.ws.license_state !== 'suspended') return;
+    ui.sheet({ title: 'Deneme hakkınız doldu', cls: 'small', noFocus: true, body: '<p class="confirm-p">Ücretsiz deneme bir kez kullanılabilir; bu e-posta ya da bu cihazla daha önce kullanılmış. Firmanız açıldı, ancak kayıt eklemek için bir paket seçmeniz gerekir.</p>', footer: `<button class="btn ghost" data-sheet-close>Şimdi değil</button><a class="btn primary" href="${PLANS}">Paketleri gör</a>` });
+  };
 
   A.signOut = async (force) => {
     const c = C(), eng = c.engine;
@@ -315,7 +356,7 @@
     catch (e) { if (e.offline) { D.offline = true; D.info = e.cached || c.cache()[`info.${ws}`] || null; } else D.err = c.msg(e); }
     if (!D.offline && D.info) {
       const [team, inv, dev] = await Promise.all([
-        c.team(ws).catch(() => null),
+        isManager() ? c.team(ws).catch(() => null) : null,
         isManager() ? c.pendingInvites(ws).catch(() => null) : null,
         c.myDevices(ws).catch(() => null),
       ]);
@@ -327,21 +368,21 @@
   function licenseCard() {
     const i = D.info; if (!i) return `<div class="card pad stack"><h3>Lisans</h3><p class="muted">${esc(D.err || 'Lisans bilgisi alınamadı.')}</p></div>`;
     const L = i.license, T = i.terminals, P = i.projects, S = i.storage;
-    const stateTxt = { trial: `Deneme sürümü · ${daysLeft(L.trial_ends_at)} gün kaldı`, active: 'Aktif', past_due: 'Ödeme gecikti · ek süredesiniz', suspended: 'Askıda · salt okunur' }[L.state] || L.state;
+    const stateTxt = { trial: `Deneme sürümü · ${daysLeft(L.trial_ends_at)} gün kaldı`, active: 'Aktif', past_due: 'Ödeme gecikti · ek süredesiniz', suspended: L.status === 'trial' ? 'Deneme süresi doldu' : 'Askıda · salt okunur' }[L.state] || L.state;
     const tone = { trial: 'info', active: 'ok', past_due: 'warn', suspended: 'bad' }[L.state] || 'muted';
     const row = (label, used, limit, text, extra = '') => `<div><div class="top"><span>${label}</span><b>${text}</b></div>${limit ? ui.bar((used / limit) * 100, used >= limit ? 'warn' : 'brand') : ''}${extra}</div>`;
-    const note = L.state === 'suspended' ? `<div class="acct-note">${I('alert')}<span>Lisansınız askıda: verilerinizi <b>görebilir ve dışa aktarabilirsiniz</b>, yeni kayıt eklenemez. Bu cihazdaki değişiklikler bekletilir; lisans yenilenince buluta gönderilir.</span></div>` : L.state === 'past_due' ? `<div class="acct-note">${I('alert')}<span>Ödemeniz gecikti. ${L.grace_until ? `<b>${dt(L.grace_until)}</b> tarihine kadar` : 'Kısa süre'} kullanmaya devam edebilirsiniz.</span></div>` : '';
+    const note = L.state === 'suspended' ? `<div class="acct-note">${I('alert')}<span>${L.status === 'trial' ? 'Ücretsiz deneme süreniz doldu' : 'Lisansınız askıda'}: verilerinizi <b>görebilir ve dışa aktarabilirsiniz</b>, yeni kayıt eklenemez. Bu cihazdaki değişiklikler bekletilir; lisans yenilenince buluta gönderilir.</span></div>` : L.state === 'past_due' ? `<div class="acct-note">${I('alert')}<span>Ödemeniz gecikti. ${L.grace_until ? `<b>${dt(L.grace_until)}</b> tarihine kadar` : 'Kısa süre'} kullanmaya devam edebilirsiniz.</span></div>` : '';
     return `<div class="card pad stack"><div class="row between wrap"><h3>${esc(i.plan.name)} paketi</h3><span class="badge ${tone}">${esc(stateTxt)}</span></div>
       <dl class="acct-kv"><dt>Firma</dt><dd>${esc(i.workspace.name)}</dd><dt>Rolünüz</dt><dd>${esc(ROLE[i.role] || i.role)}</dd>
         ${L.current_period_end ? `<dt>Dönem sonu</dt><dd>${dt(L.current_period_end)} · ${L.billing_period === 'yearly' ? 'yıllık' : 'aylık'}</dd>` : ''}
         <dt>Şantiye AI</dt><dd>Tüm paketlerde dahil</dd></dl>
       <div class="acct-use">
-        ${row('Terminal (kullanıcı)', T.reserved, T.limit, `${T.members} / ${T.limit}${T.reserved > T.members ? ` <small class="muted">(+${T.reserved - T.members} bekleyen davet)</small>` : ''}`)}
-        ${i.viewers.limit ? row('Ücretsiz izleyici', i.viewers.reserved, i.viewers.limit, `${i.viewers.reserved} / ${i.viewers.limit}`) : ''}
+        ${T ? row('Terminal (kullanıcı)', T.reserved, T.limit, `${T.members} / ${T.limit}${T.reserved > T.members ? ` <small class="muted">(+${T.reserved - T.members} bekleyen davet)</small>` : ''}`) : ''}
+        ${i.viewers && i.viewers.limit ? row('Ücretsiz izleyici', i.viewers.reserved, i.viewers.limit, `${i.viewers.reserved} / ${i.viewers.limit}`) : ''}
         ${row('Aktif şantiye', P.used, P.limit, P.limit ? `${P.used} / ${P.limit}` : `${P.used} · sınırsız`)}
         ${row('Depolama (foto, belge)', Number(S.used_bytes), Number(S.limit_bytes), `${mb(S.used_bytes)} / ${mb(S.limit_bytes)}`)}
       </div>${note}
-      <p class="wl-fine">Paket değiştirme ve ödeme işlemleri <a href="https://e-sefim.shop/satis/fiyatlar.html">web sitemizden</a> yapılır.</p></div>`;
+      ${isManager() ? `<div class="row wrap"><button class="btn primary" data-action="acct.buy" data-k="terminal">${I('plus')}Terminal ekle</button><button class="btn" data-action="acct.buy" data-k="storage">${I('plus')}Depolama yükselt</button><a class="btn ghost" href="${PLANS}">Paketi değiştir</a></div>` : ''}</div>`;
   }
 
   function syncCard() {
@@ -374,7 +415,7 @@
   }
 
   function teamCard() {
-    if (!D.team) return '';
+    if (!D.team || !isManager()) return '';
     const mgr = isManager(), me = C().user && C().user.id, i = D.info;
     const roles = (i.plan.allowed_roles || []).filter((r) => r !== 'owner');
     const head = `<div class="row between wrap"><h3>Ekip</h3>${mgr ? `<button class="btn primary sm" data-action="acct.invite">${I('plus')}Kişi davet et</button>` : ''}</div>`;
@@ -382,9 +423,9 @@
       const self = m.user_id === me, canEdit = mgr && !self && m.role !== 'owner' && !(i.role === 'admin' && m.role === 'admin');
       const roleCell = canEdit ? `<select class="input sm" data-acct-role="${esc(m.user_id)}" aria-label="Rol">${roles.filter((r) => i.role === 'owner' || r !== 'admin' || m.role === 'admin').map((r) => `<option value="${r}" ${r === m.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select>` : `<span class="badge muted">${esc(ROLE[m.role] || m.role)}</span>`;
       return `<tr><td><b>${esc(m.display_name || m.email.split('@')[0])}</b>${self ? ' <span class="badge brand">Siz</span>' : ''}<br><small class="muted">${esc(m.email)}</small></td><td>${roleCell}</td><td>${m.active_devices}</td>
-        <td style="text-align:right">${canEdit ? `<button class="btn ghost sm" data-action="acct.remove" data-uid="${esc(m.user_id)}" data-name="${esc(m.display_name || m.email)}">${I('trash')}</button>` : self && m.role !== 'owner' ? `<button class="btn ghost sm" data-action="acct.leave">Ayrıl</button>` : ''}</td></tr>`;
+        <td style="text-align:right">${canEdit ? `<button class="btn ghost sm" data-action="acct.remove" data-uid="${esc(m.user_id)}" data-name="${esc(m.display_name || m.email)}">${I('trash')}</button>` : ''}</td></tr>`;
     }).join('');
-    const inv = (D.invites || []).map((v) => `<tr><td><b>${esc(v.email)}</b><br><small class="muted">davet · ${dt(v.expires_at)} tarihine kadar geçerli</small></td><td><span class="badge info">${esc(ROLE[v.role] || v.role)}</span></td><td>—</td><td style="text-align:right"><button class="btn ghost sm" data-action="acct.invite.revoke" data-id="${esc(v.id)}">İptal</button></td></tr>`).join('');
+    const inv = (D.invites || []).map((v) => `<tr><td><b>${v.email ? esc(v.email) : 'Davet bağlantısı'}</b><br><small class="muted">henüz katılan yok · ${dt(v.expires_at)} tarihine kadar geçerli</small></td><td><span class="badge info">${esc(ROLE[v.role] || v.role)}</span></td><td>—</td><td style="text-align:right"><button class="btn ghost sm" data-action="acct.invite.revoke" data-id="${esc(v.id)}">İptal</button></td></tr>`).join('');
     return `<div class="card pad stack">${head}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kişi</th><th>Rol</th><th>Cihaz</th><th></th></tr></thead><tbody>${rows}${inv}</tbody></table></div></div>`;
   }
 
@@ -399,7 +440,7 @@
     const c = C(), cc = c.cache();
     return `<div class="card pad stack"><h3>Hesabım</h3>
       <dl class="acct-kv"><dt>E-posta</dt><dd>${esc((c.user && c.user.email) || cc.email || '')}</dd><dt>Hitap adı</dt><dd>${esc(SS.cfg.user)}</dd></dl>
-      <div class="row wrap"><button class="btn" data-action="acct.name">Adı değiştir</button><button class="btn" data-action="acct.pw">Şifre değiştir</button><button class="btn" data-action="acct.ws.new">Yeni firma</button><button class="btn" data-action="acct.ws.join">Davet kodu gir</button><button class="btn" data-action="acct.ws.switch">Firma değiştir</button><button class="btn danger-ghost" data-action="acct.signout">Çıkış yap</button></div></div>`;
+      <div class="row wrap"><button class="btn" data-action="acct.name">Adı değiştir</button><button class="btn" data-action="acct.pw">Şifre değiştir</button><button class="btn" data-action="acct.ws.new">Yeni firma</button><button class="btn" data-action="acct.ws.switch">Firma değiştir</button>${D.info && D.info.role !== 'owner' ? '<button class="btn" data-action="acct.leave">Firmadan ayrıl</button>' : ''}<button class="btn danger-ghost" data-action="acct.signout">Çıkış yap</button></div></div>`;
   }
 
   V.paint = () => {
@@ -417,25 +458,27 @@
   A_['acct.notices.clear'] = () => { if (C().engine) C().engine.clearNotices(); V.paintSync(); };
 
   function showInvite(r, role) {
-    const code = r.token, body = `E-Sefim'e katılmanız için davet edildiniz (${ROLE[role]}).\n\n1) Uygulamayı açın, ${r.email} adresiyle hesap oluşturun\n2) "Firmanızı kurun" ekranında "Davet kodu" alanına şunu yapıştırın:\n\n${code}\n\nKod ${dt(r.expires_at)} tarihine kadar geçerlidir.`;
+    const link = `${location.origin}${location.pathname}#/davet/${r.token}`;
+    const text = `${A.ws.name} sizi E-Sefim'de ${ROLE[role]} olarak ekibine davet ediyor.\n\nKatılmak için bağlantıya dokunun:\n${link}\n\nBağlantı tek kişiliktir ve ${dt(r.expires_at)} tarihine kadar geçerlidir.`;
     ui.sheet({
       title: 'Davet hazır', cls: 'small', noFocus: true,
-      body: `<p class="confirm-p"><b>${esc(r.email)}</b> için davet ${r.emailed ? 'oluşturuldu ve <b>e-postayla gönderildi</b>' : 'kodu oluşturuldu'}. ${r.emailed ? 'E-postadaki bağlantı daveti kabul ettirir; kod aşağıda yedek olarak da durur.' : 'Kodu kişiye iletin.'} Yalnızca bu e-posta adresiyle açılan hesap kullanabilir.</p><div class="acct-code" id="invCode">${esc(code)}</div><p class="wl-fine" style="margin-top:10px">Güvenlik için kod yalnızca şimdi gösterilir.${r.emailed ? '' : ' (E-posta ile otomatik gönderim, yönetici ayarlarını yapınca açılır.)'}</p>`,
-      footer: `<a class="btn ghost" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('E-Sefim daveti')}&body=${encodeURIComponent(body)}">E-posta ile gönder</a><button class="btn primary" id="invCopy">${I('copy')}Kodu kopyala</button>`,
-      mount(el) { el.parentElement.querySelector('#invCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); ui.toast('Kod kopyalandı'); } catch (e) { const r2 = document.createRange(); r2.selectNodeContents($('#invCode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r2); ui.toast('Kodu seçili metinden kopyalayın', 'info'); } }; },
+      body: `<p class="confirm-p"><b>${esc(ROLE[role])}</b> için tek kişilik bağlantı hazır. ${dt(r.expires_at)} tarihine kadar geçerli.</p><div class="acct-note" style="margin-top:12px">${I('info')}<span>Bağlantıyı ilk kullanan kişi ekibinize girer. Yalnızca davet ettiğiniz kişiye gönderin.</span></div>`,
+      footer: `<button class="btn" id="invCopy">${I('copy')}Bağlantıyı kopyala</button><a class="btn primary" id="invWa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">${I('send')}WhatsApp'tan gönder</a>`,
+      mount(el) { el.parentElement.querySelector('#invCopy').onclick = () => ui.copy(link, 'Bağlantı kopyalandı'); },
     });
   }
   A_['acct.invite'] = () => {
-    const roles = (D.info.plan.allowed_roles || []).filter((r) => r !== 'owner' && (r !== 'admin' || D.info.role === 'owner'));
-    ui.form({
-      title: 'Kişi davet et', cls: 'small', submit: 'Davet kodu oluştur',
-      fields: [
-        { name: 'email', label: 'E-posta adresi', type: 'email', required: true, full: true, placeholder: 'kisi@firma.com' },
-        { name: 'role', label: 'Rol', type: 'select', full: true, options: roles.map((r) => [r, `${ROLE[r]} — ${ROLE_HINT[r] || ''}`]), value: roles.includes('chief') ? 'chief' : roles[0] },
-      ],
-      async onSubmit(v) {
-        try { const r = await C().invite(C().ws, v.email, v.role); showInvite(r, v.role); A.load(); }
-        catch (e) { ui.toast(C().msg(e), 'bad'); return false; }
+    const allowed = D.info.plan.allowed_roles || [], roles = ['chief', 'accountant', 'viewer', 'admin'].filter((r) => allowed.includes(r) && (r !== 'admin' || D.info.role === 'owner'));
+    ui.sheet({
+      title: 'Kişi davet et', cls: 'small', noFocus: true,
+      body: `<p class="confirm-p">Ekibinizde görevi ne olacak?</p><div class="wl-list" style="margin-top:12px">${roles.map((r) => `<button class="wl-item" data-inv="${r}"><span><b>${ROLE[r]}</b><small>${ROLE_HINT[r]}</small></span></button>`).join('')}</div>`,
+      mount(el, api) {
+        const all = [...el.querySelectorAll('[data-inv]')];
+        all.forEach((b) => (b.onclick = async () => {
+          all.forEach((x) => (x.disabled = true));
+          try { const r = await C().createInvite(C().ws, b.dataset.inv); api.close(); showInvite(r, b.dataset.inv); A.load(); }
+          catch (e) { ui.toast(C().msg(e), 'bad'); all.forEach((x) => (x.disabled = false)); }
+        }));
       },
     });
   };
@@ -465,13 +508,8 @@
   });
   A_['acct.ws.new'] = () => ui.form({
     title: 'Yeni firma', cls: 'small', submit: 'Oluştur ve geç',
-    fields: [{ name: 'name', label: 'Firma adı', required: true, full: true }, { type: 'html', html: '<p class="wl-fine">14 gün ücretsiz deneme başlar. Bu cihaz yeni firmaya geçer; mevcut firmanıza istediğiniz zaman "Firma değiştir" ile dönebilirsiniz.</p>' }],
-    async onSubmit(v) { try { const id = await C().createWorkspace(v.name); C().setActiveWs(id); A.justCreated = id; location.reload(); } catch (e) { ui.toast(C().msg(e), 'bad'); return false; } },
-  });
-  A_['acct.ws.join'] = () => ui.form({
-    title: 'Davet kodu gir', cls: 'small', submit: 'Katıl',
-    fields: [{ name: 'code', label: 'Davet kodu', required: true, full: true }],
-    async onSubmit(v) { try { const id = await C().acceptInvite(v.code); C().setActiveWs(id); location.reload(); } catch (e) { ui.toast(C().msg(e), 'bad'); return false; } },
+    fields: [{ name: 'name', label: 'Firma adı', required: true, full: true }, { type: 'html', html: '<p class="wl-fine">Ücretsiz deneme yalnızca ilk firmanız içindir; yeni firma için paket seçmeniz gerekir. Bu cihaz yeni firmaya geçer; mevcut firmanıza istediğiniz zaman "Firma değiştir" ile dönebilirsiniz.</p>' }],
+    async onSubmit(v) { try { const id = await C().createWorkspace(v.name); C().setActiveWs(id); markNew(id); location.reload(); } catch (e) { ui.toast(C().msg(e), 'bad'); return false; } },
   });
   A_['acct.ws.switch'] = () => { C().setActiveWs(null); location.reload(); };
   A_['acct.signout'] = () => A.signOut(false);

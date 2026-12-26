@@ -163,7 +163,7 @@
         <main id="view" class="view" tabindex="-1"></main>
       </div>
       <nav class="bottomnav" id="bottomNav" aria-label="Alt menü">
-        ${BOTTOM.map((id) => { const it = flatNav.find((x) => x.id === id); return `<a class="bn-i" href="#/${id}" data-route="${id}">${I(it.i)}<span>${esc(it.t.split(' ')[0] === 'Ana' ? 'Panel' : it.t.split(' ')[0])}</span></a>`; }).join('')}
+        ${((ui.bottom && ui.bottom()) || BOTTOM).map((id) => { const it = flatNav.find((x) => x.id === id); if (!it) return ''; return `<a class="bn-i" href="#/${id}" data-route="${id}">${I(it.i)}<span>${esc(it.id === 'dashboard' ? 'Panel' : it.id === 'diary' ? 'Defter' : it.t.split(' ')[0].replace(/,$/, ''))}</span></a>`; }).join('')}
         <button class="bn-i bn-more" data-action="more.open">${I('grid')}${CLOUD ? '<i class="sync-dot"></i>' : ''}<span>Menü</span></button>
       </nav>
     </div>
@@ -514,7 +514,7 @@
       ['punch.new', 'flag', 'Eksik / Kusur', 'tone-bad'], ['extra.new', 'pen', 'Ek İş', 'tone-warn'], ['mach.log', 'truck', 'Makine Kaydı', 'tone-info'],
       ['appt.new', 'calendar', 'Randevu Ver', 'tone-brand'], ['cash.in', 'wallet', 'Kasa Hareketi', 'tone-ok'], ['visit.in', 'gate', 'Ziyaretçi Girişi', 'tone-info'], ['lead.new', 'phone', 'Aday Müşteri', 'tone-warn'],
     ];
-    ui.sheet({ title: 'Hızlı Ekle', cls: 'menu-sheet', noFocus: true, body: `<div class="more-grid">${q.map(([a, i, t, tn]) => `<button class="more-i" data-action="${a}" data-sheet-close><span class="kpi-ic ${tn}">${I(i)}</span><span>${t}</span></button>`).join('')}</div>` });
+    ui.sheet({ title: 'Hızlı Ekle', cls: 'menu-sheet', noFocus: true, body: `<div class="more-grid">${q.filter(([a]) => SS.can.action(a)).map(([a, i, t, tn]) => `<button class="more-i" data-action="${a}" data-sheet-close><span class="kpi-ic ${tn}">${I(i)}</span><span>${t}</span></button>`).join('')}</div>` });
   };
 
   document.addEventListener('click', (e) => {

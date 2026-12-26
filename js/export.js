@@ -120,7 +120,7 @@
     if (fmt === 'pdf') X.print(def);
     else if (fmt === 'xlsx') SS.ui.download(base + '.xlsx', X.xlsx(def));
     else SS.ui.download(base + '.csv', X.csv(def));
-    SS.D.reports.unshift({ id: U.id('r'), title: def.title, project: def.project, fmt, date: U.today(), at: new Date().toISOString() });
+    if (SS.can.write('reports')) SS.D.reports.unshift({ id: U.id('r'), title: def.title, project: def.project, fmt, date: U.today(), at: new Date().toISOString() });
     SS.D.reports.length = Math.min(SS.D.reports.length, 40); SS.store.save();
     if (!window.AndroidBridge) SS.ui.toast(fmt === 'pdf' ? 'PDF için yazdırma penceresi açıldı — "PDF olarak kaydet"i seçin' : `${fmt.toUpperCase()} dosyası indirildi`, 'ok');
   };

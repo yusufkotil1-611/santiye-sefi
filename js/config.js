@@ -12,8 +12,6 @@ window.SS_CONFIG = {
   /* LANSMAN KİLİDİ — 25.12.2026'da açıldı (Resend SMTP bağlandı): giriş herkes için zorunlu, veriler buluta eşitlenir.
      false yapılırsa bulut yalnızca localhost'ta ve ?bulut=1 ile açılan tarayıcıda çalışır; diğer herkes yalnızca cihazında kullanır. */
   launched: true,
-  /* true: davetler Edge Function (invite-send) ile e-postayla gönderilir. Fonksiyonlar dağıtılıp e-posta sağlayıcısı (RESEND_API_KEY) ayarlanınca açın. */
-  emailInvites: false,
   /* true: cihazdaki asistanın çözemediği sorular, kullanıcı açık rıza verirse Claude'a sorulur (ai-chat fonksiyonu + ANTHROPIC_API_KEY kurulunca açın) */
   cloudAI: false,
   /* Uygulama kapalıyken bildirim: VAPID AÇIK anahtarı (push-send fonksiyonu ve zamanlayıcı kurulunca yazın). Boşsa hatırlatmalar yalnızca uygulama açıkken gelir */

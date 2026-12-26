@@ -17,7 +17,14 @@
 
   /* db.js içindeki SS.store.COLLS ile AYNI olmalı (test denetler) */
   const COLLS = ['projects', 'tasks', 'firms', 'expenses', 'contracts', 'hakedis', 'customers', 'units', 'workers', 'advances', 'payrolls', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'reports', 'concrete', 'orders', 'todos', 'meetings', 'appts', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks', 'letters', 'extras', 'firmDocs'];
-  const FINANCE = new Set(['expenses', 'contracts', 'hakedis', 'firms', 'customers', 'units', 'advances', 'payrolls', 'orders', 'leads', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'extras', 'firmDocs']);
+  /* Göreve göre bölümler (SQL sync_collections.readers/writers ile AYNI; test karşılaştırır). Sahip ve yönetici her şeyi, izleyici her şeyi YALNIZCA görür. */
+  const both = ['firms', 'orders', 'workers', 'appts', 'todos', 'reports', 'letters'];
+  const FIELD = ['projects', 'tasks', 'attendance', 'materials', 'movements', 'drawings', 'diary', 'safety', 'punch', 'machines', 'machineLogs', 'concrete', 'meetings', 'visits', 'certs', 'leaves', 'assets', 'custody', 'risks', 'incidents', 'talks'];
+  const MONEY = ['expenses', 'contracts', 'hakedis', 'customers', 'units', 'advances', 'payrolls', 'leads', 'tickets', 'quotes', 'bids', 'cash', 'cheques', 'recurring', 'extras', 'firmDocs'];
+  const SCOPE = {
+    chief: { write: new Set([...both, ...FIELD]), read: new Set([...both, ...FIELD, 'settings']) },
+    accountant: { write: new Set([...both, ...MONEY]), read: new Set([...both, ...MONEY, 'projects', 'tasks', 'attendance', 'leaves', 'materials', 'movements', 'settings']) },
+  };
   /* Firmaya ait (paylaşılan) ayarlar; geri kalanı (tema, hitap adı, etkin şantiye…) cihazda kalır */
   const SHARED_DEFAULTS = { company: '', fuelPrice: 44.5, overtime: 1.5, city: '' };
 
@@ -37,17 +44,11 @@
   const attId = (date, w) => date + '_' + w;
   const splitAtt = (id) => [id.slice(0, 10), id.slice(11)];
 
-  /* Rol × koleksiyon yazma matrisi (SQL private.can_write_record ile aynı; test karşılaştırır) */
-  function groupOf(coll) { return coll === 'settings' ? 'admin' : FINANCE.has(coll) ? 'finance' : 'field'; }
-  function canWrite(role, coll) {
-    const g = groupOf(coll);
-    switch (role) {
-      case 'owner': case 'admin': return true;
-      case 'chief': return g === 'finance' || g === 'field';
-      case 'accountant': return g === 'finance';
-      default: return false;
-    }
-  }
+  const KNOWN = new Set([...COLLS, 'attendance', 'settings']);
+  function canWrite(role, coll) { return KNOWN.has(coll) && (role === 'owner' || role === 'admin' || !!(SCOPE[role] && SCOPE[role].write.has(coll))); }
+  function canRead(role, coll) { return KNOWN.has(coll) && (role === 'owner' || role === 'admin' || role === 'viewer' || !!(SCOPE[role] && SCOPE[role].read.has(coll))); }
+  /** Görevin gördüğü bölümlerin imzası: değişince cihazdaki kopya yeniden düzenlenir */
+  const scopeKey = (role) => [...KNOWN].filter((c) => canRead(role, c)).sort().join(',');
 
   /* ---------- yerel veri ↔ kayıtlar ---------- */
   function sharedSettings(settings) {
@@ -352,16 +353,32 @@
       }
     }
 
+    /** Görev (ya da kuralları) değişince: görülmeyen kayıtlar bu cihazdan kaldırılır, yeni açılan bölümler baştan indirilir.
+        Kaldırılanlar silme SAYILMAZ (base'den de çıkarılır); görülen bölümlerdeki bekleyen değişiklikler korunur. */
+    async _applyScope() {
+      const role = this.info.role, sc = scopeKey(role);
+      if (this.kv.scope === sc) return;
+      const idx = new LocalIndex(this.getData()), dels = [], had = this.kv.scope;
+      let n = 0;
+      for (const k of toRecords(this.getData()).keys()) { const [c, id] = splitKey(k); if (!canRead(role, c)) { idx.remove(c, id); n++; } }
+      if (n) { this.flushLocal(); this.changedFlag = true; }
+      for (const k of [...this.base.keys()]) if (!canRead(role, splitKey(k)[0])) { this.base.delete(k); dels.push(k); }
+      for (const k of Object.keys(this.kv.rejected)) if (!canRead(role, splitKey(k)[0])) delete this.kv.rejected[k];
+      this.kv.scope = sc; if (had !== undefined || n) this.kv.since = 0;
+      await this._persist([], dels);
+    }
+
     /** Rolü yetmeyen koleksiyonlardaki yerel değişiklikleri geri al (ör. izleyici/muhasebe). */
     _revertUnwritable() {
       const role = this.info.role, idx = new LocalIndex(this.getData()), ups = [];
-      let n = 0;
+      let n = 0, quiet = 0;
       for (const c of this.diff()) {
         if (canWrite(role, c.coll)) continue;
         const b = this.base.get(c.key);
         if (b && !b.del) idx.put(c.coll, c.id, JSON.parse(b.json)); else idx.remove(c.coll, c.id);
-        n++;
+        if (c.coll !== 'drawings' && c.coll !== 'reports') n++; else quiet++;   // çizimde ölçüm/katman gibi geçici görünüm değişiklikleri sessizce geri alınır
       }
+      if (!n && quiet) { this.flushLocal(); return 0; }
       if (n) { this._notice('reverted_role', null, { count: n, role }); this.flushLocal(); this.changedFlag = true; }
       return n;
     }
@@ -497,6 +514,7 @@
             this.info = await this.transport.licenseInfo(this.ws);
             await this._ensureDevice(false);
             normalize(this.getData());
+            await this._applyScope();
             await this._pull();
             if (this.info.license.writable) {
               this._revertUnwritable();
@@ -531,6 +549,6 @@
     _safePending() { try { return this.pendingCount(); } catch (e) { return 0; } }
   }
 
-  SS.syncCore = { COLLS, SHARED_DEFAULTS, canon, eq, merge3, applyDelta, toRecords, normalize, canWrite, groupOf, LocalIndex, Engine, isOffline };
+  SS.syncCore = { COLLS, SHARED_DEFAULTS, canon, eq, merge3, applyDelta, toRecords, normalize, canWrite, canRead, SCOPE, LocalIndex, Engine, isOffline };
   if (typeof module !== 'undefined' && module.exports) module.exports = SS.syncCore;
 })(typeof window !== 'undefined' ? window : globalThis);

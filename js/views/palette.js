@@ -25,19 +25,19 @@
     ['assets', (x) => `${x.name} ${x.code || ''} ${x.serial || ''}`, (x) => x.name, (x) => `Demirbaş · ${C.assetState(x)}`, 'tool', 'ast.open'], ['letters', (x) => `${x.subject} ${x.party || ''} ${x.no}`, (x) => x.subject, (x) => `Evrak · ${x.no}`, 'mail', 'ltr.edit'],
     ['cheques', (x) => `${C.chequeParty(x)} ${x.no || ''}`, (x) => C.chequeParty(x), (x) => `${x.kind} · ${U.money(x.amount)} · ${U.fmtDateShort(x.due)}`, 'receipt', 'chq.edit'], ['customers', (x) => `${x.name} ${x.phone || ''}`, (x) => x.name, () => 'Müşteri', 'user', 'sales'],
   ];
-  const flat = () => ui.NAV.flatMap((g) => g.items).concat([{ id: 'settings', t: 'Ayarlar & Yedek', i: 'gear' }]);
+  const flat = () => ui.NAV.flatMap((g) => g.items).concat([{ id: 'settings', t: 'Ayarlar & Yedek', i: 'gear' }]).filter((x) => SS.can.page(x.id));
 
   function results(q) {
     const n = N(q), out = [], sc = (s) => (!n ? 1 : N(s).startsWith(n) ? 3 : N(s).split(' ').some((w) => w.startsWith(n)) ? 2.5 : N(s).includes(n) ? 2 : 0);
     const add = (g, label, sub, icon, tone, run, extra = '') => { const s = Math.max(sc(label), sc(extra) * 0.8, sub ? sc(sub) * 0.6 : 0); if (s > 0) out.push({ g, label, sub, icon, tone, run, s }); };
     flat().forEach((it) => add('Sayfalar', it.t, '', it.i, 'brand', () => ui.go(it.id)));
-    ACTIONS.forEach(([a, l, i, tn]) => add('İşlemler', l, '', i, tn, () => { if (ui.NEEDS_PROJECT.has(a) && !SS.D.projects.length) { ui.toast('Önce ilk şantiyenizi ekleyin', 'info'); return SS.actions['proj.new'](); } SS.actions[a]({ dataset: {} }); }));
+    ACTIONS.filter(([a]) => SS.can.action(a)).forEach(([a, l, i, tn]) => add('İşlemler', l, '', i, tn, () => { if (ui.NEEDS_PROJECT.has(a) && !SS.D.projects.length) { ui.toast('Önce ilk şantiyenizi ekleyin', 'info'); return SS.actions['proj.new'](); } SS.actions[a]({ dataset: {} }); }));
     if (n.length >= 2) {
       const D = SS.D, lim = (a) => a.slice(0, 5);
-      lim(D.projects.filter((p) => N(p.name + ' ' + p.location).includes(n))).forEach((p) => add('Kayıtlar', p.shortName || p.name, 'Şantiye · ' + p.location, 'building', 'info', () => ui.go('projects/' + p.id), p.name));
+      if (SS.can.page('projects')) lim(D.projects.filter((p) => N(p.name + ' ' + p.location).includes(n))).forEach((p) => add('Kayıtlar', p.shortName || p.name, 'Şantiye · ' + p.location, 'building', 'info', () => ui.go('projects/' + p.id), p.name));
       lim(D.firms.filter((f) => N(f.name + ' ' + (f.contact || '')).includes(n))).forEach((f) => add('Kayıtlar', f.name, 'Firma · ' + f.type + (f.phone ? ' · ' + f.phone : ''), 'users', 'info', () => SS.actions['firm.open']({ dataset: { id: f.id } }, { stopPropagation() {} }), f.name));
       lim(D.workers.filter((w) => N(w.name).includes(n))).forEach((w) => add('Kayıtlar', w.name, 'Personel · ' + w.role, 'hardhat', 'ok', () => ui.go('workforce'), w.name));
-      lim(D.materials.filter((m) => N(m.name).includes(n))).forEach((m) => add('Kayıtlar', m.name, `Stok · ${U.num(C.stock(m), 1)} ${m.unit}`, 'box', 'warn', () => ui.go('stock'), m.name));
+      if (SS.can.page('stock')) lim(D.materials.filter((m) => N(m.name).includes(n))).forEach((m) => add('Kayıtlar', m.name, `Stok · ${U.num(C.stock(m), 1)} ${m.unit}`, 'box', 'warn', () => ui.go('stock'), m.name));
       D.expenses.filter((e) => N(e.desc).includes(n)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).forEach((e) => add('Kayıtlar', e.desc, `Harcama · ${U.money(e.amount)} · ${U.fmtDate(e.date)}`, 'receipt', 'brand', () => SS.actions['exp.edit']({ dataset: { id: e.id } }), e.desc));
       lim(D.todos.filter((t) => N(t.title).includes(n))).forEach((t) => add('Kayıtlar', t.title, 'Görev · ' + t.status, 'check', 'ok', () => SS.actions['todo.edit']({ dataset: { id: t.id } }), t.title));
       lim(D.concrete.filter((c) => N(c.element + ' ' + c.cls).includes(n))).forEach((c) => add('Kayıtlar', c.element, `Beton · ${c.cls} · ${U.num(c.qty, 1)} m³`, 'layers', 'info', () => SS.actions['concrete.edit']({ dataset: { id: c.id } }), c.element));
