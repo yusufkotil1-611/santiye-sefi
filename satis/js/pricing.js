@@ -6,7 +6,7 @@
 export const VAT_RATE = 0.20;
 export const YEARLY_MONTHS = 10;
 export const PERIODS = ['monthly', 'yearly'];
-export const TERMINAL_OPTIONS = [1, 2, 3, 5, 10];
+export const TERMINAL_OPTIONS = [3, 5, 10];
 
 // KARAR (2026-12-21): Şantiye AI TÜM paketlerde aynıdır (cihaz içinde çalışan yerel asistan); fiyat yalnızca terminal sayısı, şantiye,
 // depolama, izleyici, roller ve destek ile artar. Bulut yapay zekâ kotası da aynıdır: terminal başına ayda 100 soru (`limits.aiQuestions` = SQL plans tablosu)
@@ -14,41 +14,43 @@ export const TERMINAL_OPTIONS = [1, 2, 3, 5, 10];
 // features: { t: metin, soon?: true }  — `soon`: henüz yayında OLMAYAN özellik; sitede "Yakında" etiketiyle gösterilir (olmayan şey satılmaz).
 export const TIERS = {
   starter: {
-    id: 'starter', name: 'Başlangıç', minTerminals: 1, tagline: 'Tek şantiye şefi ve küçük ekipler için (1–3 terminal)',
+    id: 'starter', name: 'Başlangıç', minTerminals: 1, tagline: 'Tek şantiye şefi ve küçük ekipler için',
     limits: { activeProjects: 3, storageGb: 5, freeViewers: 0, aiQuestions: 100, aiDeep: 0 },
-    features: [{ t: 'Tüm operasyon modülleri' }, { t: '3 aktif şantiye' }, { t: '5 GB fotoğraf ve belge' }, { t: 'Bulut yedek + ekip çalışması' },
+    features: [{ t: '3 terminal dahil' }, { t: 'Tüm operasyon modülleri' }, { t: '3 aktif şantiye' }, { t: '5 GB fotoğraf ve belge' }, { t: 'Bulut yedek + ekip çalışması' },
       { t: 'Şantiye AI asistanı (tüm paketlerde aynı)' }, { t: 'E-posta desteği' }],
   },
   pro: {
     id: 'pro', name: 'Profesyonel', minTerminals: 1, tagline: 'Büyüyen firmalar için en çok tercih edilen', popular: true,
     limits: { activeProjects: 15, storageGb: 30, freeViewers: 2, aiQuestions: 100, aiDeep: 0 },
-    features: [{ t: '15 aktif şantiye' }, { t: '30 GB depolama' }, { t: 'Roller ve yetkiler (muhasebe, yönetici…)' }, { t: '2 ücretsiz izleyici (patron, yapı denetim)' },
+    features: [{ t: '3 terminal dahil, sonrası terminal başına 750 ₺' }, { t: '15 aktif şantiye' }, { t: '30 GB depolama' }, { t: 'Roller ve yetkiler (muhasebe, yönetici…)' }, { t: '2 ücretsiz izleyici (patron, yapı denetim)' },
       { t: 'Şantiye AI asistanı (tüm paketlerde aynı)' }, { t: 'E-posta + WhatsApp desteği' }],
   },
   enterprise: {
     id: 'enterprise', name: 'Kurumsal', minTerminals: 3, tagline: 'Çok şantiyeli, çok ekipli firmalar için',
     limits: { activeProjects: null, storageGb: 150, freeViewers: 5, aiQuestions: 100, aiDeep: 0 },
-    features: [{ t: 'Sınırsız aktif şantiye' }, { t: '150 GB depolama' }, { t: '5 ücretsiz izleyici' }, { t: 'Şantiye AI asistanı (tüm paketlerde aynı)' },
+    features: [{ t: '10 terminal dahil, sonrası terminal başına 750 ₺' }, { t: 'Sınırsız aktif şantiye' }, { t: '150 GB depolama' }, { t: '5 ücretsiz izleyici' }, { t: 'Şantiye AI asistanı (tüm paketlerde aynı)' },
       { t: 'İşlem geçmişi (denetim kaydı)', soon: true }, { t: 'Öncelikli destek ve kurulum yardımı' }],
   },
 };
 
-// ---- Fiyat mantığı (2026-12-21) -------------------------------------------------------------------------------------------
-// Fiyat = paketin TERMİNAL BAŞI taban fiyatı × terminal sayısı × (1 − terminal indirimi), 50 ₺'ye yuvarlanır. Üç kural:
-//   1) Paketler arası fark sabit çarpandır: Profesyonel = 1,5 × Başlangıç, Kurumsal = 1,4 × Profesyonel (aynı terminal sayısında).
-//   2) Terminal indirimi (2→%7,5 · 3→%15 · 5→%22 · 10→%30) TÜM paketlerde aynıdır; fiyat yalnızca terminal arttıkça artar.
-//   3) Her paketin sınırları (şantiye, depolama, izleyici) o paketin SATILAN terminal aralığına göre boyutlandırılmıştır:
-//      Başlangıç en fazla 3 terminal satılır (5 GB / 3 şantiye bu ekip için yeterli); 10 kişilik ekip 5 GB ile satılmaz.
-// 11 terminal ve üzeri: sitede "teklif alın".
-export const BASE_PER_TERMINAL = { starter: 2000, pro: 3000, enterprise: 4200 };
-export const TERMINAL_DISCOUNT_PERMILLE = { 1: 0, 2: 75, 3: 150, 5: 220, 10: 300 };
-export const OFFERED_TERMINALS = { starter: [1, 2, 3], pro: [1, 2, 3, 5, 10], enterprise: [3, 5, 10] };
-const monthlyNet = (tier, n) => Math.round((BASE_PER_TERMINAL[tier] * n * (1000 - TERMINAL_DISCOUNT_PERMILLE[n])) / 1000 / 50) * 50;
+// ---- Fiyat mantığı (2026-12-26, pazar araştırmasıyla; kaynaklar ve hesap: arastirma/FIYAT-ARASTIRMASI-2026-12.md) --------------
+// Fiyat = paketin fiyatı (içinde INCLUDED_TERMINALS kadar terminal) + fazladan her terminal için EXTRA_TERMINAL. Üç kural:
+//   1) Fazladan terminal HER pakette ve HER sayıda aynı fiyattır (müşteri "neden bende farklı" demesin).
+//   2) En ucuz paket 2.000 ₺'nin altına inmez (ürün sahibinin kararı).
+//   3) Sınırlar paketle büyür: şantiye, depolama, izleyici, görevler, destek. Başlangıç en fazla 3 terminaldir.
+// PRICES'ta dahil sayının altındaki seçenekler (ör. Profesyonel 1 terminal) paket fiyatındadır ve sitede GÖSTERİLMEZ (terminalOptions).
+// 10 terminalden fazlası: uygulamadan terminal eklenir ya da teklif istenir.
+export const BASE_PRICE = { starter: 2000, pro: 3000, enterprise: 9900 };
+export const INCLUDED_TERMINALS = { starter: 3, pro: 3, enterprise: 10 };
+export const EXTRA_TERMINAL = 750;
+const PRICED_TERMINALS = { starter: [1, 2, 3], pro: [1, 2, 3, 5, 10], enterprise: [3, 5, 10] };
+const monthlyNet = (tier, n) => BASE_PRICE[tier] + EXTRA_TERMINAL * Math.max(0, n - INCLUDED_TERMINALS[tier]);
 
-// Aylık, KDV hariç, TL — terminal sayısına göre (satılan seçenekler); yukarıdaki formülden üretilir
-export const PRICES = Object.fromEntries(Object.entries(OFFERED_TERMINALS).map(([tier, list]) => [tier, Object.fromEntries(list.map((n) => [n, monthlyNet(tier, n)]))]));
+// Aylık, KDV hariç, TL — terminal sayısına göre; yukarıdaki formülden üretilir
+export const PRICES = Object.fromEntries(Object.entries(PRICED_TERMINALS).map(([tier, list]) => [tier, Object.fromEntries(list.map((n) => [n, monthlyNet(tier, n)]))]));
 
-export const terminalOptions = (tier) => TERMINAL_OPTIONS.filter((n) => PRICES[tier] && PRICES[tier][n] != null);
+/** Sitede seçilebilen terminal sayıları: paketin içindekinden başlar */
+export const terminalOptions = (tier) => TERMINAL_OPTIONS.filter((n) => PRICES[tier] && PRICES[tier][n] != null && n >= INCLUDED_TERMINALS[tier]);
 export const maxTerminals = (tier) => { const o = terminalOptions(tier); return o[o.length - 1]; };
 export const planKey = (tier, terminals, period) => `${tier}-${terminals}-${period}`;
 
@@ -64,7 +66,7 @@ export function isValid(tier, terminals, period) {
 /** Tüm satılan paket anahtarları (22 adet): ödeme sağlayıcısında bu kadar fiyat planı açılır. */
 export function allPlanKeys() {
   const out = [];
-  for (const tier of Object.keys(PRICES)) for (const n of terminalOptions(tier)) for (const period of PERIODS) out.push(planKey(tier, n, period));
+  for (const tier of Object.keys(PRICES)) for (const n of Object.keys(PRICES[tier])) for (const period of PERIODS) out.push(planKey(tier, n, period));
   return out;
 }
 

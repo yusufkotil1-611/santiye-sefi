@@ -13,7 +13,7 @@
 
 <section class="block" style="padding-bottom:24px"><div class="wrap">
   <div class="sec-h" style="margin-bottom:24px"><h1 style="font-size:clamp(30px,4.6vw,44px)">Ekibinize göre fiyatlandırma</h1>
-    <p>Her kullanıcı bir <b>terminal</b>dir. Terminal sayısı arttıkça kişi başı fiyat düşer. Tüm fiyatlar <b>KDV hariç</b> gösterilir.</p></div>
+    <p>Her kullanıcı bir <b>terminal</b>dir. Paketlere belli sayıda terminal dahildir, fazlası her pakette <b>terminal başına ayda 750 ₺</b>. Tüm fiyatlar <b>KDV hariç</b> gösterilir.</p></div>
   <div class="pbar">
     <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">ÖDEME DÖNEMİ</div><div class="seg" id="period"><button data-v="monthly" class="on">Aylık</button><button data-v="yearly">Yıllık <span class="save">2 ay hediye</span></button></div></div>
     <div><div class="muted" style="font-size:13px;font-weight:700;margin-bottom:6px">TERMİNAL (KULLANICI) SAYISI</div><div class="seg" id="terms"></div></div>
@@ -39,14 +39,14 @@
 <script src="js/site-config.js"></script>
 <script src="js/common.js"></script>
 <script type="module">
-  import { TIERS, PRICES, TERMINAL_OPTIONS, YEARLY_MONTHS, quote, planKey, formatTL, terminalOptions, maxTerminals } from './js/pricing.js';
-  const st = { period: 'monthly', n: 1 }, demo = !!window.SITE.demoPayment;
+  import { TIERS, PRICES, EXTRA_TERMINAL, TERMINAL_OPTIONS, YEARLY_MONTHS, quote, planKey, formatTL, terminalOptions, maxTerminals } from './js/pricing.js';
+  const st = { period: 'monthly', n: 3 }, demo = !!window.SITE.demoPayment;
   const href = (u) => 'href="' + u + '"';
   const $ = (id) => document.getElementById(id);
   const num = (x) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(x);
 
   function card(t) {
-    // Seçilen terminal sayısı bu paketin satılan aralığının dışındaysa en yakın satılan seçeneğe çekilir (Başlangıç en fazla 3, Kurumsal en az 3)
+    // Seçilen terminal sayısı bu paketin satılan aralığının dışındaysa en yakın satılan seçeneğe çekilir (Başlangıç en fazla 3, Kurumsal en az 10)
     const opts = terminalOptions(t.id), n = opts.includes(st.n) ? st.n : (st.n < opts[0] ? opts[0] : opts[opts.length - 1]), adj = n !== st.n;
     const q = quote(t.id, n, st.period), monthlyNet = PRICES[t.id][n];
     const headline = st.period === 'yearly' ? (q.netTL / 12) : monthlyNet;
@@ -65,7 +65,7 @@
     $('plans').innerHTML = Object.values(TIERS).map(card).join('');
     $('terms').innerHTML = TERMINAL_OPTIONS.map((n) => `<button data-n="${n}" class="${st.n === n ? 'on' : ''}">${n}</button>`).join('');
     document.querySelectorAll('#period button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.period));
-    $('note').textContent = 'Daha fazla terminal (11 ve üzeri) veya özel ihtiyaçlar için bizimle iletişime geçin. ' + (st.period === 'yearly' ? 'Yıllık ödemede ' + YEARLY_MONTHS + ' ay ücret alınır.' : '');
+    $('note').textContent = '10 terminalden sonra da her ek terminal ayda 750 ₺ + KDV. Özel ihtiyaçlar için bizimle iletişime geçin. ' + (st.period === 'yearly' ? 'Yıllık ödemede ' + YEARLY_MONTHS + ' ay ücret alınır.' : '');
   }
   $('terms').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) { st.n = +b.dataset.n; render(); } });
   $('period').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { st.period = b.dataset.v; render(); } });
@@ -79,7 +79,7 @@
     ['Ücretsiz izleyici', (t) => (L(t).freeViewers || '—')],
     ['Roller ve yetkiler', (t) => (t.id === 'starter' ? 'Sahip + Şantiye Şefi' : '20 görevin hepsi')],
     ['Terminal sayısı', (t) => { const o = terminalOptions(t.id); return o[0] === o[o.length - 1] ? o[0] : o[0] + ' – ' + o[o.length - 1]; }],
-    ['1 terminal başına aylık fiyat (en düşük)', (t) => { const o = terminalOptions(t.id); return num(Math.round(PRICES[t.id][o[o.length - 1]] / o[o.length - 1])) + ' ₺'; }],
+    ['Dahil olandan fazla her terminal', (t) => (t.id === 'starter' ? '—' : num(EXTRA_TERMINAL) + ' ₺ / ay')],
     ['Şantiye AI asistanı (tüm paketlerde aynı)', () => '✓'],
     ['Tüm operasyon modülleri', () => '✓'], ['Bulut yedek ve ekip çalışması', () => '✓'], ['Çevrimdışı çalışma', () => '✓'],
   ];

@@ -2,9 +2,9 @@
    DEMO: kart sorulmaz, istek gitmez, sınırlar değişmez. Gerçek ödeme bağlanınca `pay` sunucudan yapılacak. */
 (function () {
   const SS = window.SS, U = SS.U, ui = SS.ui, I = ui.icon, esc = U.esc;
-  /* Aylık, KDV hariç. TERMINAL, site/js/pricing.js → PRICES ile AYNI (test denetler). DEPOLAMA fiyatları demodur. */
-  const TERMINAL = { starter: { 1: 2000, 2: 3700, 3: 5100 }, pro: { 1: 3000, 2: 5550, 3: 7650, 5: 11700, 10: 21000 }, enterprise: { 3: 10700, 5: 16400, 10: 29400 } };
-  const STORAGE = { 10: 150, 50: 500, 100: 850 }, VAT = 0.2;
+  /* Aylık, KDV hariç. EXTRA ve INCLUDED, site/js/pricing.js ile AYNI (test denetler). DEPOLAMA: GB başına en kötü gider ~6 ₺ (saklama + bir kez indirme); hiçbir miktarda altına inmez. */
+  const EXTRA = 750, INCLUDED = { starter: 3, pro: 3, enterprise: 10 };
+  const STORAGE = { 10: 100, 50: 400, 100: 700 }, VAT = 0.2;
   const storageOptions = () => Object.entries(STORAGE).map(([g, net]) => ({ v: +g, t: `+${g} GB`, d: 'fotoğraf ve belge alanı', net }));
   /* Elle yazılan sayı: tablodaki noktaların arası orantılı, son noktadan sonrası son birim fiyatla. Tablodaki sayılarda sonuç tabloyla aynıdır. */
   function between(points, n, step) {
@@ -17,14 +17,14 @@
   const MAX = { terminal: 200, storage: 5000 }, MIN_GB = 5;
   /** Paketin en çok terminal sayısı (Başlangıç 3; diğerlerinde üst sınır yok sayılır) */
   const maxTerminal = (plan) => (plan === 'starter' ? 3 : MAX.terminal);
-  /** n terminal EKLEMENİN seçeneği (toplam değil); fiyat = yeni toplamın fiyatı − şimdiki toplamın fiyatı. Geçersizse null */
+  /** n terminal EKLEMENİN seçeneği (toplam değil); pakete dahil olanlar ücretsiz, fazlasının tanesi EXTRA. Geçersizse null */
   function terminalCustom(plan, now, n) {
-    if (!TERMINAL[plan] || !Number.isInteger(n) || n < 1 || now + n > maxTerminal(plan)) return null;
-    return { v: n, t: `+${n} terminal`, d: `${n} kişi daha`, net: Math.max(0, between(TERMINAL[plan], now + n, 50) - between(TERMINAL[plan], now, 50)) };
+    if (!INCLUDED[plan] || !Number.isInteger(n) || n < 1 || now + n > maxTerminal(plan)) return null;
+    return { v: n, t: `+${n} terminal`, d: `${n} kişi daha`, net: EXTRA * (Math.max(0, now + n - INCLUDED[plan]) - Math.max(0, now - INCLUDED[plan])) };
   }
   const terminalOptions = (plan, now) => [1, 2, 5].map((n) => terminalCustom(plan, now, n)).filter(Boolean);
   const storageCustom = (g) => (Number.isInteger(g) && g >= MIN_GB && g <= MAX.storage ? { v: g, t: `+${U.num(g)} GB`, net: between(STORAGE, g, 5) } : null);
-  SS.buy = { TERMINAL, STORAGE, terminalOptions, storageOptions, terminalCustom, storageCustom, maxTerminal };
+  SS.buy = { EXTRA, INCLUDED, STORAGE, terminalOptions, storageOptions, terminalCustom, storageCustom, maxTerminal };
 
   const tl = (n) => `${U.num(n)} ₺`;
   /* own: { label, unit, min, max, make(n) } — listedekilerden başka bir sayı yazmak için */
